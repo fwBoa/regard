@@ -6,13 +6,11 @@
 
 **A 3D skill that looks at what it makes.**
 
-[Install](#install) · [How it works](#how-it-works) · [What is inside](#what-is-inside) · [En français](#en-français)
-
-<img src="media/pixo.webp" width="640" alt="PIXO MK-01, a pixel-faced desk robot rendered in Blender">
+[Live demo](https://regard-3d.vercel.app/) · [Install](#install) · [How it works](#how-it-works) · [What is inside](#what-is-inside) · [En français](#en-français)
 
 </div>
 
-An agent skill that builds real 3D objects with Blender Python, renders them, and refuses to call one finished until the renders hold up from four sides. Coordinates will not tell you that the arms fused into the torso, that the feet float four centimetres above the floor, or that the silhouette reads as a mailbox. Renders do.
+Regard guides your agent through a Blender Python workflow. It builds the model, renders fixed views and uses them to check the shape before export.
 
 ### Quick start
 
@@ -20,7 +18,7 @@ An agent skill that builds real 3D objects with Blender Python, renders them, an
 npx skills add fwBoa/regard
 ```
 
-Then ask for the object you want — *"a matte white ceramic pour-over dripper, product page"* — and the agent writes the Blender script, shoots four views, looks at the contact sheet, and fixes what it sees before exporting.
+Then ask for the object you want — *"a matte white ceramic pour-over dripper, product page"* — and the agent writes the Blender script, renders five standard views, looks at the contact sheet, and fixes what it sees before exporting.
 
 ## How it works
 
@@ -32,9 +30,11 @@ Every step ends in a render. `scripts/shoot.sh` is the loop tool: it builds the 
 
 Three builds that used this skill:
 
-| <img src="media/pixo.webp" width="220" alt="PIXO MK-01"> | <img src="media/filter-02.webp" width="220" alt="FILTER 02"> | <img src="media/jd-studio.webp" width="220" alt="JD Studio"> |
-|:--:|:--:|:--:|
-| **[PIXO MK-01](https://pixo-mk-01.vercel.app)**<br>desk robot | **[FILTER 02](https://filter-02.vercel.app)**<br>product page | **[JD Studio](https://jd-studio.vercel.app)**<br>3D room |
+| Project | Model |
+| --- | --- |
+| [PIXO MK-01](https://pixo-mk-01.vercel.app/) | Interactive desk robot |
+| [FILTER 02](https://filter-02.vercel.app/) | Ceramic pour-over set |
+| [JD Studio](https://jd-studio.vercel.app/) | Portfolio with a room to explore |
 
 The long version — why the second pass matters more than the first prompt — is in [the note that goes with it](https://zamblezie.fr/blog/la-3d-en-trois-projets).
 
@@ -48,17 +48,16 @@ The long version — why the second pass matters more than the first prompt — 
 
 ## Install
 
-```bash
-npx skills add fwBoa/regard
-```
+Run the quick start command from your project folder to select an agent interactively. To target an agent directly, use its command below.
 
-The repository is a plain `SKILL.md` folder, so it also works in Claude Code, Codex, Cursor and the other agents the `skills` CLI knows. Check what will be added before you commit to it:
+| Agent | Command |
+| --- | --- |
+| Claude Code | `npx skills add fwBoa/regard -a claude-code` |
+| Codex | `npx skills add fwBoa/regard -a codex` |
+| Cursor | `npx skills add fwBoa/regard -a cursor` |
+| OpenCode | `npx skills add fwBoa/regard -a opencode` |
 
-```bash
-npx skills add fwBoa/regard --list
-```
-
-Manual install: copy this folder to `~/.agents/skills/regard`.
+Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For manual installation, copy the folder containing `SKILL.md` into your agent’s skills directory.
 
 ## What is inside
 
@@ -108,7 +107,7 @@ Parametric work — furniture, products, mechanical parts, props, scenes — is 
 
 ## En français
 
-Un skill 3D pour agent : il construit l'objet avec Blender, sort des rendus de contrôle, et ne déclare jamais un modèle fini sans l'avoir regardé sous quatre angles. La règle tient en une phrase — on ne valide pas un modèle en lisant son code, on le regarde.
+Regard aide un agent à modéliser dans Blender, à examiner cinq vues par défaut et à corriger ce qu’il observe avant l’export. La vitrine présente les quatre passes du cube de contrôle et les commandes d’installation par agent. [Ouvrir la vitrine](https://regard-3d.vercel.app/)
 
 Trois projets sont nés de ce workflow : [PIXO](https://pixo-mk-01.vercel.app), [FILTER 02](https://filter-02.vercel.app) et [JD Studio](https://jd-studio.vercel.app). Le récit complet est dans [cette note](https://zamblezie.fr/blog/la-3d-en-trois-projets).
 
