@@ -298,6 +298,55 @@ bpy.ops.object.mode_set(mode="OBJECT")
 For holes and slots, a boolean with a slightly longer cutter (0.5 mm each side)
 is more reliable than an exactly flush one.
 
+### Verify the cut happened
+
+A boolean can finish with the original geometry. For a difference, compare the
+signed volume before and after the operation. Record the face count to help
+diagnose the result.
+
+```python
+import bmesh
+
+def signed_volume(ob):
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(ob.data)
+        return bm.calc_volume(signed=True)
+    finally:
+        bm.free()
+
+faces_before = len(target.data.polygons)
+volume_before = signed_volume(target)
+boolean(target, cutter, "DIFFERENCE")
+volume_after = signed_volume(target)
+tolerance = max(abs(volume_before) * 1e-6, 1e-15)
+if volume_before - volume_after <= tolerance:
+    faces_after = len(target.data.polygons)
+    raise RuntimeError(
+        f"Expected the cut to reduce volume ({volume_before:.9g} to "
+        f"{volume_after:.9g} m³, {faces_before} to {faces_after} faces)"
+    )
+```
+
+### When two booleans in a row fail
+
+On degenerate or overlapping input, the solver can leave unchanged or invalid
+geometry. For a part with a constant cross-section, draw a simple closed
+profile and extrude it. Check the resulting mesh before adding fillets.
+
+```python
+def extruded(name, profile_yz, x0, x1, material=None):
+    """profile_yz is [(y, z), ...]; extruded along X. Winding is fixed for you."""
+    n = len(profile_yz)
+    verts = [(x0, y, z) for y, z in profile_yz] + [(x1, y, z) for y, z in profile_yz]
+    faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+    faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return mesh_from_verts_faces(name, verts, faces, material)
+```
+
+The mesh helper in section 11 recalculates the winding. Validate each solid
+after extrusion and after the final modifiers.
+
 ## 8. Mirror and array
 
 ```python
@@ -366,13 +415,26 @@ on operator context.
 ```python
 import bmesh
 
-def mesh_from_verts_faces(name, verts, faces):
+def mesh_from_verts_faces(name, verts, faces, material=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     me.validate()
     me.update()
+    # Recalculate the winding of the faces supplied to from_pydata.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    volume = bm.calc_volume(signed=True)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    if volume <= 0:
+        print("WARNING %s: signed volume %.6f m3, the vertex list does not bound a solid"
+              % (name, volume))
     ob = bpy.data.objects.new(name, me)
     col.objects.link(ob)
+    if material is not None:
+        me.materials.append(material)
     return ob
 
 # Extrude and inset an existing mesh
@@ -440,9 +502,14 @@ def manifold_report(ob):
     bm.free()
 ```
 
+For delivery, run the STL preflight in scripts/export.py. Its report covers the
+geometry after Blender evaluates the export modifiers and transforms. Compare
+the measured volume, solid-PLA estimate and bounding-box fill with the brief.
+A high fill ratio can help identify a cut that left the original volume.
+
 Print rules of thumb: walls ≥ 1.2 mm (2 mm safer), no detail under 0.4 mm,
 overhangs beyond 45° need supports, and each part must be a separate solid with
-a flat mating face.
+a flat mating face. Check wall thickness and fit in the slicer.
 
 ## 13. Export
 
@@ -473,6 +540,9 @@ units — a slicer reads 250 as 250 mm, so scale a metre-based scene by 1000.
 | `Cannot apply modifier` | Modifier disabled/invalid | Apply in object mode, check width/geometry |
 | Bevel is huge on one axis | Non-uniform scale not applied | `transform_apply(scale=True)` |
 | Boolean produces garbage | Non-manifold input or coplanar faces | Clean mesh, offset cutter by 0.5 mm, use `EXACT` |
+| Boolean leaves the original geometry | Solver kept the input geometry | Compare the expected volume change and inspect the resulting shape |
+| Printed part exceeds the expected mass | Check scale and failed cuts | Compare the measured volume and bounding-box fill with the brief |
+| Surface appearance changes on export | Missing material assignment or linked material factors | Inspect the material warnings and the final GLB |
 | Object invisible in render | Hidden, in excluded collection, or no camera | Check `hide_render`, `scene.camera` |
 | Lighting looks wrong at any scale | Scene not in metres | Set unit scale and real dimensions |
 | `KeyError: 'Principled BSDF'` | Material not using nodes, or locale rename | `use_nodes = True`, fetch by `node.type == 'BSDF_PRINCIPLED'` |

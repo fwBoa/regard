@@ -41,7 +41,8 @@ The long version — why the second pass matters more than the first prompt — 
 ## Features
 
 - **Parametric first.** Furniture, products, mechanical parts, props and scenes are built from dimensions and rules, so proportions stay editable instead of baked into a mesh.
-- **Five default views.** The camera rig is fixed, so two contact sheets are directly comparable.
+- **Fixed views.** Five angles are rendered by default. Add `bottom` to the view list to inspect the underside.
+- **STL preflight.** Checks connectivity, closed edges and face winding on the evaluated geometry. Failed checks exit with code 2 before delivery. The report includes dimensions, volume, estimated solid-PLA mass and fill ratio.
 - **Export that survives the trip.** GLB with polygon stats, plus a warning when a procedural material will be silently dropped by the glTF importer.
 - **Web delivery included.** A Three.js starter with a PBR environment, shadows and fixed camera views.
 - **Brief template.** Six lines — subject, scale, parts, materials, deliverable, views — before any geometry.
@@ -88,6 +89,8 @@ playwright install chromium   # only needed for screenshot.py
 `shoot.sh` looks for Blender in the macOS app path, then on `PATH`. Set `BLENDER=/path/to/blender` to point it elsewhere.
 
 Install FFmpeg to encode turntable frames as MP4. The PNG frames are available with or without FFmpeg.
+
+For STL, add `--mm` to export a scene modelled in metres to millimetres. Use `--allow-broken` to keep an STL for inspection when preflight flags the geometry.
 
 > [!NOTE]
 > `assets/web-starter/index.html` loads three.js and GSAP from unpkg. Opening the starter needs network access; the Blender side does not.

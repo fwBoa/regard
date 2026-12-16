@@ -31,6 +31,7 @@ VIEWS = {
     "three_quarter": (-35, 18),
     "hero": (-40, 12),
     "top": (0, 89.5),
+    "bottom": (0, -89.5),
 }
 
 
@@ -259,6 +260,28 @@ def scene_stats(objs):
     return tris
 
 
+def material_report(objs):
+    """Count faces without an assigned material in the evaluated mesh."""
+    missing = []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for ob in objs:
+        ev = ob.evaluated_get(dg)
+        try:
+            me = ev.to_mesh()
+        except Exception:
+            continue
+        if me is None:
+            continue
+        slots = len(me.materials)
+        bare = sum(1 for p in me.polygons
+                   if slots == 0 or p.material_index >= slots
+                   or me.materials[p.material_index] is None)
+        if bare:
+            missing.append((ob.name, bare, len(me.polygons)))
+        ev.to_mesh_clear()
+    return missing
+
+
 def main():
     args = parse_args()
     out = os.path.abspath(args.out)
@@ -275,6 +298,7 @@ def main():
             traceback.print_exc()
             raise SystemExit("build script failed")
 
+    bpy.context.view_layer.update()
     objs = visible_meshes()
     if not objs:
         raise SystemExit("No visible mesh objects in scene.")
@@ -293,6 +317,15 @@ def main():
                                         tuple(round(v, 3) for v in hi),
                                         tuple(round(v, 3) for v in size)))
 
+    warnings = []
+    if max(size) > 1.0:
+        warnings.append("The model spans %.2f m. Check the input dimensions and units." % max(size))
+    bare = material_report(objs)
+    for name, count, total in bare:
+        warnings.append("%s: %d of %d faces without an assigned material." % (name, count, total))
+    for w in warnings:
+        log("WARNING:", w)
+
     transparent = args.bg == "transparent"
     if not transparent:
         ensure_world(args.bg)
@@ -300,10 +333,11 @@ def main():
         ensure_world("dark")
     if args.studio:
         add_studio_rig(center, radius)
+    ground = None
     if args.ground:
         # Always at world z=0, not at the model's own minimum: a floor placed at
         # the model's base can never reveal a model that floats or sinks.
-        add_ground(0.0, radius)
+        ground = add_ground(0.0, radius)
     log("base z=%.4f (0.0000 means it sits on the floor)" % lo.z)
 
     setup_render(args, transparent)
@@ -336,7 +370,21 @@ def main():
             path = os.path.join(out, base + ".png")
             bpy.context.scene.render.filepath = path
             log("rendering", v)
-            bpy.ops.render.render(write_still=True)
+            floor = ground if v == "bottom" else None
+            floor_was_hidden = floor.hide_render if floor is not None else False
+            bounce = None
+            try:
+                if floor is not None:
+                    floor.hide_render = True
+                if v == "bottom" and args.studio:
+                    bounce = add_area("Bounce", center + Vector((0, 0, -2 * radius)),
+                                      center, 90 * radius * radius, 2.4 * radius, (1.0, 0.98, 0.95))
+                bpy.ops.render.render(write_still=True)
+            finally:
+                if bounce is not None:
+                    bpy.data.objects.remove(bounce, do_unlink=True)
+                if floor is not None:
+                    floor.hide_render = floor_was_hidden
             paths.append({"name": v, "path": path, "azimuth": az, "elevation": el})
 
     stats = {
@@ -344,6 +392,8 @@ def main():
         "bbox_max": [round(v, 5) for v in hi],
         "size": [round(v, 5) for v in size],
         "triangles": scene_stats(objs),
+        "faces_without_material": {name: count for name, count, _ in bare},
+        "warnings": warnings,
         "orbit": args.orbit,
         "views": paths,
         "out": out,

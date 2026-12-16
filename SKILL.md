@@ -1,6 +1,8 @@
 ---
 name: regard
 license: MIT
+metadata:
+  version: "1.1.0"
 description: Build real 3D objects, characters, props, products, scenes, and 3D-printable parts — as Blender Python that produces .blend/.glb/.stl plus renders. Use this skill whenever the user asks for a 3D model, character, creature, game asset, product visualization, furniture, mechanical part, turntable render, or a Three.js 3D web scene; whenever they name a 3D file type (.blend, .glb, .gltf, .stl, .obj); or whenever they hand over a reference picture and want it built in 3D, even if they never say "3D modeling" or "Blender." Also use it to fix an existing model that looks plastic, broken, fused, floating, or off-scale.
 ---
 
@@ -23,7 +25,7 @@ The single biggest failure mode in AI 3D work is declaring a model done from the
 | `scripts/shoot.sh` | Build + render fixed views + stitch a contact sheet. Your main loop tool. |
 | `scripts/render_views.py` | Runs inside Blender; camera framing, studio rig, render, stats. |
 | `scripts/contact_sheet.py` | Stitches views into one labelled image. |
-| `scripts/export.py` | GLB / STL / .blend export with poly stats. |
+| `scripts/export.py` | GLB / STL / .blend export; checks evaluated parts before delivering an STL and reports volume, estimated PLA mass and fill. |
 | `scripts/screenshot.py` | Screenshots a local Three.js page from fixed angles or scroll positions. |
 | `assets/web-starter/` | Working Three.js viewer: PBR env, shadows, GLB loading, fixed views. |
 | `assets/build-template.py` | Working Blender scaffold: params, material/primitive helpers, report. Start here. |
@@ -45,7 +47,7 @@ The scripts live in this skill's `scripts/` directory; that is what `<skill-dir>
 | --- | --- | --- |
 | Furniture, product, mechanical part, building, prop, vehicle | **Parametric** — Blender Python from dimensions and rules | It has describable structure. Code gives exact, editable, repeatable geometry. |
 | Character, creature, organic prop, statue | **Blockout + form** — primitives, subdivision, then sculpt-like refinement | Organic form is not a set of dimensions. Get silhouette right, then detail. |
-| 3D-printable part | **Parametric + print checks** — millimetre units, manifold solids, separate parts | Slicers need watertight meshes and real wall thickness. |
+| 3D-printable part | **Parametric + print checks** — millimetre units, one closed solid per part, volume and mass | Check expected dimensions, wall thickness and solid geometry before slicing. |
 | Game/web asset | **Low-poly first**, then GLB | Poly budget and UVs matter more than sub-millimetre detail. |
 | Three.js page / product showcase | **Blender for the model → GLB → web starter** | Model once, deliver to the browser. |
 | Scene with many objects | **Blockout the layout first**, then replace pieces | Scale and placement are the hard part, not the models. |
@@ -101,6 +103,7 @@ Read `references/blender-recipes.md` for exact, working API patterns before writ
 - **Bevel everything.** A small radius on hard edges — 2–3 mm on furniture-size objects, proportionally less on small ones — is the difference between "3D render" and "untextured game asset". Use a Bevel modifier with `limit_method='ANGLE'`, width < half the smallest dimension.
 - **Subdivision for organic form**, with edge creases or support loops where it must stay tight. Level 2 is enough to judge; 3 for final.
 - **Booleans last, then clean.** Apply with the `EXACT` solver, then merge by distance and recalculate normals. Booleans on non-manifold input produce unpredictable garbage.
+- **Check boolean results.** Compare face counts and the expected volume change after a boolean. Build an extruded profile when the solver leaves the geometry unchanged (`references/blender-recipes.md` §7).
 - **Apply the scale** before bevels, booleans, and export. Non-uniform scale is the most common cause of a bevel that is fat on one axis.
 - **Mirror the paired parts** (arms, legs, ears, wheels) with a Mirror modifier so they cannot drift out of symmetry.
 
@@ -128,8 +131,11 @@ Final check, all at once:
 
 ```bash
 <skill-dir>/scripts/shoot.sh --build build.py --out renders_final --studio --ground \
-  --views front,three_quarter,right,back,top --res 900
+  --views front,three_quarter,right,back,top,bottom --res 900
 ```
+
+The bottom view is the one that catches a hollow shell, a missing base, or a
+part that only touches the floor on one corner. Look at it before exporting.
 
 Export with:
 
@@ -139,7 +145,7 @@ Export with:
 ```
 
 - **GLB** for web/engines: metres, Y-up conversion handled, modifiers applied, origin at base centre (props) or feet (characters).
-- **STL** for printing: pass `--mm` so a metre-based scene becomes millimetres, and only after checking manifoldness and wall thickness.
+- **STL** for printing. Pass `--mm` to write millimetres from a metre-based scene. The preflight checks connectivity, closed edges and face winding on each evaluated part. A failure exits with code 2, records the diagnostics in `.export.json` and leaves the delivery files intact. Use `--allow-broken` to export the candidate for inspection. Compare the volume, estimated mass in solid PLA and fill ratio with the brief. Hide reference objects from rendering or use `--selected`.
 - **.blend + the build script** for the user to keep editing. The script is the real deliverable.
 - **Keep Metallic and Roughness sockets constant on anything you export to GLB.** A procedural node linked into them is silently dropped and the importer falls back to 1.0 — the model looks right in Blender and wrong on the web. `export.py` warns when this happens.
 
@@ -158,11 +164,14 @@ Report back with: file paths, dimensions, triangle count, and what you verified 
 ## Rules that save rebuilds
 
 - **1 Blender unit = 1 metre.** A chair seat is 0.45 m high, a door 2.05 m, a mug 0.09 m. Wrong scale breaks lighting, physics, and every downstream tool.
+- **Quote dimensions in millimetres, convert once.** A brief says "45 mm", so write `mm(45)` from the build template's helper; never `0.045` by hand. One conversion function, used everywhere, is the difference between a 45 mm tab and a 45 m one.
 - **Origin at the base centre** for props, **between the feet** for characters. Exports land on the floor by default.
 - **Apply transforms** (`bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)`) before bevel, boolean, and export.
 - **Name objects** (`Seat`, `Back`, `Leg_FL`) and put them in collections. You will select them by name in later iterations.
 - **Keep parameters at the top of the build script** (`HEIGHT = 0.25`, `SHADE_D = 0.15`, `PRIMARY = (0.9, 0.9, 0.88)`). Then "make it taller" is a one-line change, not a rebuild.
 - **Separate objects until the end.** Joining early destroys the ability to fix one limb.
+- **Check the measured volume.** Compare the reported cm³ and solid-PLA estimate with the brief to catch missed cuts and scale errors.
+- **Assign materials for visual delivery.** Review the reported faces without a material and assign the intended surface before exporting a GLB.
 - **Never edit the .blend by hand mid-loop.** Change the script, regenerate, render. Otherwise the file and the code diverge.
 - **Poly budget:** mobile/web hero < 150k tris; game prop 500–5k; 3D print 20k–200k is fine; a hero render can be millions.
 - **No textures you cannot license.** Prefer Poly Haven (CC0) and Kenney (CC0); keep a source/licence list. Procedural materials are usually better for a first pass anyway.
@@ -191,3 +200,6 @@ Stop when the contact sheet reads correctly from every angle, the dimensions mat
 8. **Non-uniform scale not applied.** Bevels and normals break.
 9. **Only checked the front view.** The back is hollow or the profile is wrong.
 10. **Delivered the .blend only.** No GLB/STL, no build script, nothing reproducible.
+11. **Missed a volume error.** Check the measured volume against the dimensions and intended construction.
+12. **Missed a failed boolean.** Check that the volume changed as expected and inspect the resulting shape.
+13. **Left faces on an empty material slot.** Check these faces in the final render and GLB.

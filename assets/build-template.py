@@ -10,15 +10,27 @@ must reproduce the model from an empty scene, so never depend on a .blend.
 
 import math
 
+import bmesh
 import bpy
 from mathutils import Vector
 
+
+# ---------------------------------------------------------------- units
+# One Blender unit is one metre, but dimensions are quoted in millimetres.
+# Convert once, here, and never write 0.0045 by hand: a single conversion is
+# what keeps a 45 mm detail from becoming a 45 m one.
+def mm(value):
+    return value / 1000.0
+
+
+DENSITY_PLA = 1.24   # g/cm3
+
 # ---------------------------------------------------------------- parameters
 PARAMS = {
-    "width": 0.50,       # m
-    "depth": 0.50,       # m
-    "height": 0.45,      # m
-    "bevel": 0.006,      # m
+    "width": mm(500),    # 500 mm
+    "depth": mm(500),    # 500 mm
+    "height": mm(450),   # 450 mm
+    "bevel": mm(6),      # 6 mm
     "shell": (0.72, 0.72, 0.68),   # linear RGB
     "accent": (0.02, 0.28, 0.55),
 }
@@ -139,6 +151,27 @@ def capsule(name, a, b, radius, material=None, verts=32):
     return finish(ob, material)
 
 
+def mesh_from_verts_faces(name, verts, faces, material=None):
+    """Build a mesh from explicit faces and recalculate their winding."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.validate()
+    me.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    volume = bm.calc_volume(signed=True)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    if volume <= 0:
+        print("[build] WARNING: %s signed volume is %.6f m3: the face winding does not "
+              "describe a closed solid." % (name, volume))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return finish(ob, material)
+
+
 # ---------------------------------------------------------------- build
 def build():
     shell = material("Shell", PARAMS["shell"], roughness=0.42)
@@ -152,17 +185,38 @@ def build():
 
 
 def report(parts):
-    lo = Vector((1e9, 1e9, 1e9))
-    hi = Vector((-1e9, -1e9, -1e9))
+    lo = Vector((math.inf, math.inf, math.inf))
+    hi = Vector((-math.inf, -math.inf, -math.inf))
+    volume = 0.0
+    depsgraph = bpy.context.evaluated_depsgraph_get()
     for ob in parts:
-        for v in ob.data.vertices:
-            p = ob.matrix_world @ v.co
-            for i in range(3):
-                lo[i] = min(lo[i], p[i])
-                hi[i] = max(hi[i], p[i])
+        evaluated = ob.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        if mesh is None:
+            continue
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(mesh)
+            world = evaluated.matrix_world
+            volume += abs(bm.calc_volume(signed=True) * world.to_3x3().determinant())
+            for vertex in mesh.vertices:
+                for axis, coordinate in enumerate(world @ vertex.co):
+                    lo[axis] = min(lo[axis], coordinate)
+                    hi[axis] = max(hi[axis], coordinate)
+        finally:
+            bm.free()
+            evaluated.to_mesh_clear()
+    if not math.isfinite(lo.x):
+        raise ValueError("No mesh vertices to report.")
     size = hi - lo
+    box = size.x * size.y * size.z
     print("[build] size m: %.3f x %.3f x %.3f" % (size.x, size.y, size.z))
     print("[build] base z: %.4f (should be 0.0000)" % lo.z)
+    print("[build] volume: %.1f cm3  (~%.0f g PLA)  fill %.0f%% of the bounding box"
+          % (volume * 1e6, volume * 1e6 * DENSITY_PLA, volume / box * 100 if box else 0))
+    if max(size) > 1.0:
+        print("[build] WARNING: the model is %.2f m across. One Blender unit is one metre; "
+              "a dimension given in millimetres must pass through mm()." % max(size))
     return lo, hi
 
 
