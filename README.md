@@ -78,7 +78,7 @@ Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For m
 | `assets/brief.md` | Production brief template with a worked example. |
 | `tests/smoke.sh` | Regression smoke test: runs the public commands on the build template in a temp folder. |
 | `tests/evaluate.py` | Version evaluation harness: runs the project corpus against this checkout or `--skill DIR`, scores every check and diffs `--baseline`. |
-| `tests/projects/` | Project corpus: 17 projects, each with `build.py`, `commands.json` and `check.py`. |
+| `tests/projects/` | Project corpus: 19 projects, each with `build.py`, `commands.json` and `check.py`. |
 | `references/blender-recipes.md` | Verified Blender 5.x code patterns. Read before writing much `bpy`. |
 | `references/characters.md` | Proportions, character blockout, rigging, face. |
 | `references/materials-lighting.md` | PBR values, lighting rigs, why things look plastic. |
@@ -192,7 +192,9 @@ scatter, an Array-modifier shelf with `--selected` export, `--orbit` / `--name`,
 the `--blend` round trip, hidden reference objects, un-applied / negative scales
 and rotated parts, linked material sockets and bare faces, mesh edge cases
 (non-manifold, inconsistent winding, loose vertex), chrome lettering with
-softbox reflections, and a pinched-seam inflatable armchair with welded seams. `--baseline` prints every check that flipped from pass to fail
+softbox reflections, a pinched-seam inflatable armchair with welded seams, a
+UV-textured sign (image texture vs procedural material warnings) and a swept
+helical spring. `--baseline` prints every check that flipped from pass to fail
 (regression) or fail to pass (fixed), and exits non-zero on regressions.
 
 ## What it touches

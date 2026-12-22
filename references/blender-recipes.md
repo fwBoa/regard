@@ -615,3 +615,15 @@ bm.free()
 ```
 
 For a true cloth-pressure simulation (wrinkles, real inflation), add a Cloth modifier with `use_pressure = True` and sew/pin the perimeter vertex group, bake headless (`bpy.ops.ptcache.bake_all(bake=True)`), then apply the evaluated mesh. It is slower and topology-dependent; use the parametric pillow for GLB/STL deliverables. See `tests/projects/17_inflatable`.
+
+## 18. Helical sweeps and springs
+
+Sweep a circular cross-section along a sampled helix with parallel-transport frames: at each sample, carry the frame normal by the rotation between consecutive tangents, then rebuild the binormal with a cross product. Cap both ends; the result is a single closed solid that passes the STL preflight as one piece and cuts into clean wire circles in `--section`. The centreline starts at `wire_radius + pad_height` so the first coil rests on the pad or bed.
+
+```python
+centers = [(radius * math.cos(a), radius * math.sin(a), pad_h + wire + t * turns * pitch)
+           for i in range(steps + 1)
+           for t in [i / steps] for a in [2 * math.pi * turns * t]]
+```
+
+Theory check: `L = turns * sqrt((2 * pi * R)^2 + pitch^2)` and `V = L * pi * wire^2`; compare with the reported volume, and keep the signed-volume guard from section 17. See `tests/projects/19_helical_spring`.

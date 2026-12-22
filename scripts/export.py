@@ -64,11 +64,35 @@ def parse():
     return p.parse_args(argv)
 
 
-def material_warnings():
-    """glTF can only export constant factors, not procedural roughness/metallic.
+def socket_is_image_backed(socket):
+    """True when the socket is fed directly (or via Separate Color/RGB) by an Image Texture.
 
-    A linked socket is silently dropped and the importer falls back to 1.0, so a
-    model that looks right in Blender can arrive shiny black in Three.js.
+    glTF exports image textures as base colour / metallic-roughness maps; procedural
+    graphs (noise, ramps, mixes, ...) are silently dropped and fall back to 1.0.
+    """
+    stack = [link.from_node for link in socket.links]
+    seen = set()
+    passthrough = {"SEPARATE_COLOR", "SEPRGB", "SEPARATE_RGB"}
+    while stack:
+        node = stack.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        if node.type == "TEX_IMAGE":
+            return True
+        if node.type in passthrough:
+            for inp in node.inputs:
+                if inp.is_linked:
+                    stack.extend(link.from_node for link in inp.links)
+    return False
+
+
+def material_warnings():
+    """glTF exports image textures and constant factors, not procedural graphs.
+
+    A procedural node linked to these sockets is silently dropped and the importer
+    falls back to 1.0, so a model that looks right in Blender can arrive shiny black
+    in Three.js. Image textures wired directly (or through Separate Color) are fine.
     """
     warnings = []
     for mat in bpy.data.materials:
@@ -78,10 +102,12 @@ def material_warnings():
             if node.type != "BSDF_PRINCIPLED":
                 continue
             for socket in ("Base Color", "Metallic", "Roughness"):
-                if node.inputs[socket].is_linked:
+                inp = node.inputs[socket]
+                if inp.is_linked and not socket_is_image_backed(inp):
                     warnings.append(
-                        "%s: %s is linked to a node; glTF exports a constant factor "
-                        "instead (often 1.0). Keep it constant or bake it." % (mat.name, socket))
+                        "%s: %s is linked to a procedural node; glTF exports a constant "
+                        "factor instead (often 1.0). Keep it constant, use an Image Texture "
+                        "or bake it." % (mat.name, socket))
     return warnings
 
 

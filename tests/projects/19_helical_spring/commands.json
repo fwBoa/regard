@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "320"]},
+  {"id": "section", "tool": "shoot", "args": ["--out", "renders_section", "--studio", "--ground", "--views", "front,three_quarter", "--res", "360", "--section", "X:0"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/spring", "--formats", "glb,stl,blend", "--mm",
+    "--overhang", "--bed", "200x200x200", "--overlap", "Spring,BasePad", "--guide"]}
+]}

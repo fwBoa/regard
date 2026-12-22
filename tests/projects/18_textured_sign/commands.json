@@ -1,0 +1,4 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "360"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/sign", "--formats", "glb,blend", "--guide"]}
+]}

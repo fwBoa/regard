@@ -178,7 +178,7 @@ Export with:
 - **GLB** for web/engines: metres, Y-up conversion handled, modifiers applied, origin at base centre (props) or feet (characters).
 - **STL** for printing. Pass `--mm` to write millimetres from a metre-based scene. The preflight checks connectivity, closed edges and face winding on each evaluated part. A failure exits with code 2, records the diagnostics in `.export.json` and leaves the delivery files intact. Use `--allow-broken` to export the candidate for inspection. Compare the volume, estimated mass in solid PLA and fill ratio with the brief. Hide reference objects from rendering or use `--selected`.
 - **.blend + the build script** for the user to keep editing. The script is the real deliverable.
-- **Keep Metallic and Roughness sockets constant on anything you export to GLB.** A procedural node linked into them is silently dropped and the importer falls back to 1.0 — the model looks right in Blender and wrong on the web. `export.py` warns when this happens.
+- **Keep Metallic and Roughness sockets constant (or fed by an Image Texture) on anything you export to GLB.** A procedural node linked into `Base Color`, `Metallic` or `Roughness` is silently dropped and the importer falls back to 1.0 — the model looks right in Blender and wrong on the web. `export.py` warns when this happens; Image Textures wired directly are exported.
 
 Advisory print checks — they print and record in `.export.json`, never change
 the exit code, and never replace a real slicer preview or a test print:
