@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "orbit", "tool": "shoot", "args": ["--out", "renders_orbit", "--studio", "--ground", "--orbit", "6", "--res", "140"]},
+  {"id": "named", "tool": "shoot", "args": ["--out", "renders_named", "--studio", "--ground", "--views", "front,top", "--res", "180", "--name", "hero"]},
+  {"id": "orbit_section", "tool": "shoot", "args": ["--out", "renders_section_orbit", "--studio", "--ground", "--orbit", "3", "--res", "120", "--section", "X:0"]}
+]}

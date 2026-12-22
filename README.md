@@ -41,7 +41,11 @@ The long version — why the second pass matters more than the first prompt — 
 ## Features
 
 - **Parametric first.** Furniture, products, mechanical parts, props and scenes are built from dimensions and rules, so proportions stay editable instead of baked into a mesh.
-- **Fixed views.** Five angles are rendered by default. Add `bottom` to the view list to inspect the underside.
+- **Fixed views.** Five angles are rendered by default. Add `bottom` to the view list to inspect the underside. Every contact sheet prints the measured `X × Y × Z mm` and triangle count.
+- **Section slices.** `--section AXIS:OFFSET[:+|-]` cuts the model at a plane and paints the cut face orange, to look inside hollow shells and check wall thickness. Works on curves, text, mirrored parts and collection instances.
+- **Photo-matching camera.** `--camera=X,Y,Z,TX,TY,TZ` renders an extra view from an exact world position looking at a target, with `--lens` and `--aspect` (portrait 9:16 for a phone photo). Use `--engine CYCLES` for true mirror reflections in interior scenes.
+- **Advisory print checks.** `--overhang`, `--bed 220x220x250` and `--overlap A,B` report overhangs, bed fit and interference between named parts. They never change the exit code or block delivery.
+- **Parts sheet.** `--guide` writes `<out>.md` with the parts table (size, volume, solid PLA mass, Solid = closed volume, STL = single closed solid per part), the checks above and the `ASSEMBLY` steps declared in the build script. Instances are labelled, and `--selected` is filtered everywhere except the `.blend` (warned).
 - **STL preflight.** Checks connectivity, closed edges and face winding on the evaluated geometry. Failed checks exit with code 2 before delivery. The report includes dimensions, volume, estimated solid-PLA mass and fill ratio.
 - **Export that survives the trip.** GLB with polygon stats, plus a warning when a procedural material will be silently dropped by the glTF importer.
 - **Web delivery included.** A Three.js starter with a PBR environment, shadows and fixed camera views.
@@ -72,6 +76,9 @@ Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For m
 | `assets/build-template.py` | Working Blender scaffold: parameters, material and primitive helpers. Start here. |
 | `assets/web-starter/` | Working Three.js viewer: PBR environment, shadows, GLB loading, fixed views. |
 | `assets/brief.md` | Production brief template with a worked example. |
+| `tests/smoke.sh` | Regression smoke test: runs the public commands on the build template in a temp folder. |
+| `tests/evaluate.py` | Version evaluation harness: runs the project corpus against this checkout or `--skill DIR`, scores every check and diffs `--baseline`. |
+| `tests/projects/` | Project corpus: 17 projects, each with `build.py`, `commands.json` and `check.py`. |
 | `references/blender-recipes.md` | Verified Blender 5.x code patterns. Read before writing much `bpy`. |
 | `references/characters.md` | Proportions, character blockout, rigging, face. |
 | `references/materials-lighting.md` | PBR values, lighting rigs, why things look plastic. |
@@ -94,6 +101,99 @@ For STL, add `--mm` to export a scene modelled in metres to millimetres. Use `--
 
 > [!NOTE]
 > `assets/web-starter/index.html` loads three.js and GSAP from unpkg. Opening the starter needs network access; the Blender side does not.
+
+## Commands
+
+The agent runs these for you. To run them by hand, start from the skill folder and copy `assets/build-template.py` to `build.py` as your scene script.
+
+Build the scene and render the five views into `renders/sheet.png`:
+
+```bash
+scripts/shoot.sh --build build.py --out renders --studio --ground
+```
+
+Add the underside before delivery:
+
+```bash
+scripts/shoot.sh --build build.py --out renders_final --studio --ground \
+  --views front,three_quarter,right,back,top,bottom --res 900
+```
+
+Render a turntable to `turntable/orbit.mp4`:
+
+```bash
+scripts/shoot.sh --build build.py --out turntable --studio --ground --orbit 48 --res 720
+```
+
+Export the model. `blender` stands for your Blender binary, for example `/Applications/Blender.app/Contents/MacOS/Blender` on macOS.
+
+```bash
+blender -b -P scripts/export.py -- --build build.py --out out/model --formats glb,stl,blend --mm
+```
+
+Slice the model at a plane and render the cut (orange cap):
+
+```bash
+scripts/shoot.sh --build build.py --out renders_section --studio --ground \
+  --views three_quarter,front --section Y:0
+```
+
+Run the advisory print checks and write the parts sheet (`out/model.md`):
+
+```bash
+blender -b -P scripts/export.py -- --build build.py --out out/model --formats glb,stl --mm \
+  --overhang --bed 220x220x250 --overlap Body,Detail --guide
+```
+
+Render a photo-matching view (portrait phone framing, Cycles for a mirror wall):
+
+```bash
+scripts/shoot.sh --build build.py --out renders_photo --views "" --no-sheet \
+  --camera=-1.95,-0.15,1.30,-0.15,1.00,0.82 --lens 24 --aspect 9:16 \
+  --engine CYCLES --res 1080 --samples 48
+```
+
+Capture a Three.js page from four fixed angles:
+
+```bash
+python3 scripts/screenshot.py assets/web-starter --views 4 --out shots
+```
+
+Run the regression smoke test (temporary folder, nothing written into the skill):
+
+```bash
+tests/smoke.sh --json summary.json
+```
+
+Set `REGARD_PYTHON=/path/to/python` when `python3` lacks Pillow or Playwright.
+
+### Evaluate a version
+
+`tests/evaluate.py` runs the project corpus in temporary folders, checks every project's
+`check.py` assertions and prints a scorecard. Use it to score a checkout, compare two
+versions, or catch a regression before publishing:
+
+```bash
+python3 tests/evaluate.py --json report.json              # score this checkout
+python3 tests/evaluate.py --skill /path/to/old --json old.json
+python3 tests/evaluate.py --baseline old.json --md diff.md  # regressions and fixes
+python3 tests/evaluate.py --only 07_toy_car,08_geonodes
+python3 tests/evaluate.py --list
+```
+
+A project is a folder in `tests/projects/` with `build.py` (Blender scene, may
+`import _lib`), `commands.json` (`shoot`, `export`, `contact` steps, optional
+`expect_exit`), `check.py` (`import _check as C`, call `C.check(...)` then
+`C.finish()`) and any assets. The corpus covers the default template, overhang
+calibration, clearance and press-fit interference, curves/text + collection
+instances + `--camera`, STL preflight failures and guide verdicts, tiny parts
+and narrow sheets, a toy car with boolean wheel arches, a geometry-nodes stud
+scatter, an Array-modifier shelf with `--selected` export, `--orbit` / `--name`,
+the `--blend` round trip, hidden reference objects, un-applied / negative scales
+and rotated parts, linked material sockets and bare faces, mesh edge cases
+(non-manifold, inconsistent winding, loose vertex), chrome lettering with
+softbox reflections, and a pinched-seam inflatable armchair with welded seams. `--baseline` prints every check that flipped from pass to fail
+(regression) or fail to pass (fixed), and exits non-zero on regressions.
 
 ## What it touches
 

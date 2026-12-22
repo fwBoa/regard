@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "260"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/ring", "--formats", "glb,stl", "--mm", "--overhang", "--bed", "50x50x50", "--guide"]},
+  {"id": "spaced", "tool": "export", "args": ["--out", "out/é space/ring", "--formats", "glb"]},
+  {"id": "sheet", "tool": "contact", "args": ["renders", "--tile", "80", "--cols", "1", "--out", "renders/tiny_sheet.png"]}
+]}

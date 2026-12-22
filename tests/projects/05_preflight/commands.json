@@ -1,0 +1,4 @@
+{"steps": [
+  {"id": "bad", "tool": "export", "args": ["--out", "out/bad", "--formats", "stl", "--mm", "--guide"], "expect_exit": 2},
+  {"id": "allow", "tool": "export", "args": ["--out", "out/bad_allow", "--formats", "stl", "--mm", "--allow-broken"]}
+]}

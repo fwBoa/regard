@@ -1,0 +1,4 @@
+{"steps": [
+  {"id": "o45", "tool": "export", "args": ["--out", "out/o45", "--formats", "glb", "--overhang", "--guide"]},
+  {"id": "o30", "tool": "export", "args": ["--out", "out/o30", "--formats", "glb", "--overhang", "--overhang-angle", "30"]}
+]}

@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "300"]},
+  {"id": "camera", "tool": "shoot", "args": ["--out", "renders_camera", "--no-sheet", "--views", "", "--res", "200", "--camera=-0.4,-0.4,0.35,0.0,0.0,0.18"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/mix", "--formats", "glb", "--guide"]},
+  {"id": "frame", "tool": "shoot", "args": ["--out", "renders_frame", "--studio", "--ground", "--views", "three_quarter", "--res", "200", "--frame", "Plate"]}
+]}

@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "export", "tool": "export", "args": ["--out", "out/fit", "--formats", "glb,stl", "--mm",
+    "--overlap", "Plate,ShaftLo", "--overlap", "Plate,ShaftHi", "--overlap", "ShaftHi,Plate",
+    "--overlap", "ShaftHi,ShaftHi", "--overlap", "Plate,Plate", "--guide"]}
+]}

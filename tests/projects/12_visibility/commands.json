@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "240"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/part", "--formats", "glb,stl", "--mm", "--overhang", "--bed", "220x220x250", "--overlap", "Part,Reference", "--guide"]},
+  {"id": "export_no_stl", "tool": "export", "args": ["--out", "out/part_glb", "--formats", "glb", "--overhang", "--guide"]}
+]}

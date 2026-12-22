@@ -2,7 +2,7 @@
 name: regard
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 description: Build real 3D objects, characters, props, products, scenes, and 3D-printable parts — as Blender Python that produces .blend/.glb/.stl plus renders. Use this skill whenever the user asks for a 3D model, character, creature, game asset, product visualization, furniture, mechanical part, turntable render, or a Three.js 3D web scene; whenever they name a 3D file type (.blend, .glb, .gltf, .stl, .obj); or whenever they hand over a reference picture and want it built in 3D, even if they never say "3D modeling" or "Blender." Also use it to fix an existing model that looks plastic, broken, fused, floating, or off-scale.
 ---
 
@@ -23,9 +23,9 @@ The single biggest failure mode in AI 3D work is declaring a model done from the
 | Path | What it is |
 | --- | --- |
 | `scripts/shoot.sh` | Build + render fixed views + stitch a contact sheet. Your main loop tool. |
-| `scripts/render_views.py` | Runs inside Blender; camera framing, studio rig, render, stats. |
-| `scripts/contact_sheet.py` | Stitches views into one labelled image. |
-| `scripts/export.py` | GLB / STL / .blend export; checks evaluated parts before delivering an STL and reports volume, estimated PLA mass and fill. |
+| `scripts/render_views.py` | Runs inside Blender; camera framing, studio rig, `--section` slice, render, stats. |
+| `scripts/contact_sheet.py` | Stitches views into one labelled image with the measured size. |
+| `scripts/export.py` | GLB / STL / .blend export; STL preflight; advisory `--overhang`, `--bed`, `--overlap` checks and `--guide` parts sheet. |
 | `scripts/screenshot.py` | Screenshots a local Three.js page from fixed angles or scroll positions. |
 | `assets/web-starter/` | Working Three.js viewer: PBR env, shadows, GLB loading, fixed views. |
 | `assets/build-template.py` | Working Blender scaffold: params, material/primitive helpers, report. Start here. |
@@ -105,7 +105,7 @@ Read `references/blender-recipes.md` for exact, working API patterns before writ
 - **Booleans last, then clean.** Apply with the `EXACT` solver, then merge by distance and recalculate normals. Booleans on non-manifold input produce unpredictable garbage.
 - **Check boolean results.** Compare face counts and the expected volume change after a boolean. Build an extruded profile when the solver leaves the geometry unchanged (`references/blender-recipes.md` §7).
 - **Apply the scale** before bevels, booleans, and export. Non-uniform scale is the most common cause of a bevel that is fat on one axis.
-- **Mirror the paired parts** (arms, legs, ears, wheels) with a Mirror modifier so they cannot drift out of symmetry.
+- **Mirror the paired parts** (arms, legs, ears, wheels) with a Mirror modifier so they cannot drift out of symmetry. Before an STL export, apply the modifier and separate the halves into their own objects: the preflight requires one closed solid per object, and `--bed` / `--overlap` measure each object as a whole.
 
 Characters: switch to `references/characters.md` now. Proportions and limb separation are decided here, and they are the two things hardest to fix later.
 
@@ -137,6 +137,37 @@ Final check, all at once:
 The bottom view is the one that catches a hollow shell, a missing base, or a
 part that only touches the floor on one corner. Look at it before exporting.
 
+Every contact sheet prints the measured `X × Y × Z mm` and triangle count. To
+see inside a hollow shell or check wall thickness, slice the model:
+
+```bash
+<skill-dir>/scripts/shoot.sh --build build.py --out renders_section --studio --ground \
+  --views three_quarter,front --section Y:0
+```
+
+`--section AXIS:OFFSET[:+|-]` cuts at the plane and paints the cut face orange.
+`+` (default) keeps the positive side, `-` the negative side; offsets are metres
+or take an `mm` suffix (`Z:120mm`). The cut is visible from the removed side, so
+`Y:0` plus a front view looks into the section. Sections also work on curves,
+text, mirrored parts and collection instances.
+
+Reproducing a photo, or reviewing an interior? Fixed views orbit the whole
+bounding box and exterior camera positions hit enclosing walls, so add an exact
+viewpoint with `--camera`:
+
+```bash
+<skill-dir>/scripts/shoot.sh --build build.py --out renders_photo --views "" \
+  --camera=-1.95,-0.15,1.30,-0.15,1.00,0.82 --lens 24 --aspect 9:16 \
+  --engine CYCLES --res 1080
+```
+
+`--camera X,Y,Z,TX,TY,TZ` places the camera at the first triple and looks at the
+second (metres). Write `--camera=...` when the first number is negative. It
+renders as `camera.png`; pass `--views ''` to render only that view (or keep the
+standard views as well). Use `--engine CYCLES` for true mirror reflections, and
+`--lens` (wide angle ~20-26 mm, product ~50-85 mm) and `--aspect` (9:16 for a
+phone photo) to match the shot.
+
 Export with:
 
 ```bash
@@ -148,6 +179,14 @@ Export with:
 - **STL** for printing. Pass `--mm` to write millimetres from a metre-based scene. The preflight checks connectivity, closed edges and face winding on each evaluated part. A failure exits with code 2, records the diagnostics in `.export.json` and leaves the delivery files intact. Use `--allow-broken` to export the candidate for inspection. Compare the volume, estimated mass in solid PLA and fill ratio with the brief. Hide reference objects from rendering or use `--selected`.
 - **.blend + the build script** for the user to keep editing. The script is the real deliverable.
 - **Keep Metallic and Roughness sockets constant on anything you export to GLB.** A procedural node linked into them is silently dropped and the importer falls back to 1.0 — the model looks right in Blender and wrong on the web. `export.py` warns when this happens.
+
+Advisory print checks — they print and record in `.export.json`, never change
+the exit code, and never replace a real slicer preview or a test print:
+
+- `--overhang [--overhang-angle 45]`: share of surface facing downward steeper than the angle; each part's lowest faces are treated as bed contact, bridges not analysed.
+- `--bed 220x220x250`: does each part's bounding box fit a bed in mm? No re-orientation or layout.
+- `--overlap A,B` (repeatable): boolean interference volume between two named parts; press-fits and embedded parts also count. Tiny sub-mm³ values are contact noise; leave a 0.1–0.5 mm gap at contacts if a pair still reports a suspicious volume.
+- `--guide`: writes `<out>.md` — parts table (size, volume, solid PLA mass, triangles, Solid = closed solid, STL = single closed solid per part), the checks above and assembly steps. Declare `TITLE` and `ASSEMBLY = ["...", ...]` at the top of the build script; the guide reports an undeclared assembly on multi-part objects. With `--selected`, the `.blend` still keeps the whole scene (the guide/export warn).
 
 Turntable video (showcase / proof of all sides):
 
@@ -175,6 +214,8 @@ Report back with: file paths, dimensions, triangle count, and what you verified 
 - **Never edit the .blend by hand mid-loop.** Change the script, regenerate, render. Otherwise the file and the code diverge.
 - **Poly budget:** mobile/web hero < 150k tris; game prop 500–5k; 3D print 20k–200k is fine; a hero render can be millions.
 - **No textures you cannot license.** Prefer Poly Haven (CC0) and Kenney (CC0); keep a source/licence list. Procedural materials are usually better for a first pass anyway.
+- **Checks are estimates.** Overhang, bed fit, interference volume and solid-PLA mass are advisory; confirm with a real slicer and a real test print, especially for load-bearing or safety-relevant parts.
+- **Importing an existing STL, OBJ or SVG, or using text/curves?** Read `references/blender-recipes.md` §15 first, then measure it. Convert FONT/CURVE objects to mesh before an STL export: beveled text evaluates with open edges and fails the preflight.
 
 ## Asset sources
 

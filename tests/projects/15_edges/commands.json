@@ -1,0 +1,3 @@
+{"steps": [
+  {"id": "export", "tool": "export", "args": ["--out", "out/edges", "--formats", "stl", "--mm", "--guide"], "expect_exit": 2}
+]}

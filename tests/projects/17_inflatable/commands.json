@@ -1,0 +1,7 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "380"]},
+  {"id": "hero", "tool": "shoot", "args": ["--out", "renders_hero", "--studio", "--ground", "--engine", "CYCLES", "--samples", "32", "--aspect", "4:3", "--res", "650", "--no-sheet", "--views", "", "--lens", "48", "--camera=0.95,-1.60,0.58,0.0,-0.02,0.24"]},
+  {"id": "section", "tool": "shoot", "args": ["--out", "renders_section", "--studio", "--ground", "--views", "front,three_quarter", "--res", "380", "--section", "X:0"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/chair", "--formats", "glb,stl,blend", "--mm",
+    "--overhang", "--bed", "500x500x500", "--overlap", "Seat,Seam_Seat", "--overlap", "Arm_R,Seam_ArmR", "--guide"]}
+]}

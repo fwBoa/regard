@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "300"]},
+  {"id": "section", "tool": "shoot", "args": ["--out", "renders_section", "--studio", "--ground", "--views", "three_quarter", "--res", "300", "--section", "X:0"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/plate", "--formats", "glb,stl", "--mm",
+    "--overlap", "Plate,Studs", "--guide"]}
+]}

@@ -1,0 +1,8 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--res", "280"]},
+  {"id": "section", "tool": "shoot", "args": ["--out", "renders_section", "--studio", "--ground", "--views", "front,three_quarter", "--res", "320", "--section", "X:0.10"]},
+  {"id": "export_all", "tool": "export", "args": ["--out", "out/all", "--formats", "glb", "--overlap", "Shelf,Slats", "--guide"]},
+  {"id": "export_selected", "tool": "export", "args": ["--out", "out/sel", "--formats", "stl", "--mm", "--selected", "--guide"]},
+  {"id": "export_selected_overlap", "tool": "export", "args": ["--out", "out/sel_ov", "--formats", "glb", "--selected", "--overlap", "Shelf,Slats", "--guide"]},
+  {"id": "export_selected_blend", "tool": "export", "args": ["--out", "out/sel_blend", "--formats", "glb,blend", "--selected", "--guide"]}
+]}

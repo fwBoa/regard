@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "export_blend", "tool": "export", "args": ["--out", "out/model", "--formats", "glb,blend"]},
+  {"id": "shoot_blend", "tool": "shoot", "no_build": true, "args": ["--blend", "out/model.blend", "--out", "renders_blend", "--studio", "--ground", "--res", "260"]},
+  {"id": "export_from_blend", "tool": "export", "blend": "out/model.blend", "no_build": true, "args": ["--out", "out/from_blend", "--formats", "glb", "--guide"]},
+  {"id": "direct_sheet", "tool": "contact", "args": ["renders_blend/front.png", "renders_blend/top.png", "--out", "renders_blend/direct_sheet.png"]}
+]}

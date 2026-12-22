@@ -556,3 +556,62 @@ col.objects.link(ob)
 ```
 
 Operators need a valid context; data API does not.
+
+## 15. Import existing meshes and SVG
+
+Use the native import operators; they work headless in Blender 5.x. Drop the imported object into the scene, then measure it (section 12) before modelling around it.
+
+```python
+# STL: numbers are read as Blender units. A file exported with --mm is in
+# millimetres, so scale by 0.001 to get metres back.
+bpy.ops.wm.stl_import(filepath="ref.stl", global_scale=0.001)
+
+# OBJ: declare the axes so a Y-up export lands upright in Blender's Z-up world.
+bpy.ops.wm.obj_import(filepath="ref.obj", forward_axis="Y", up_axis="Z")
+
+# SVG: path units land in millimetres (100 user units = 0.1 m). Convert the
+# imported curve to a mesh before extruding or beveling it.
+before = set(bpy.context.scene.objects)
+bpy.ops.import_curve.svg(filepath="panel.svg")
+for ob in [o for o in bpy.context.scene.objects if o not in before and o.type == "CURVE"]:
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+```
+
+An SVG fill arrives as an open planar mesh. After converting it to MESH, clean it (merge by distance, delete loose) and check the reported bounding box once it is solidified: a couple of stray vertices can double the height. Curves and text are evaluated as meshes by the render, section and export scripts, but a beveled Text can evaluate with open edges: convert FONT/CURVE objects to MESH and check them before an STL delivery.
+
+STEP and DXF have no built-in importer: ask for an STL or OBJ export instead.
+
+## 16. Chrome text and reflective metal
+
+Chrome is a constant Principled setup — `Base Color` near white, `Metallic 1.0`, `Roughness 0.03–0.08` — plus **something to reflect**. Without an environment, metal renders black. Headless, the reliable trick is emissive softbox panels (large planes with an Emission material, strength 3–5) placed in front of and beside the letters, outside the camera frame; they show up as crisp highlights in the chrome and in any glossy floor. For the web, ship a GLB with constant factors and let the viewer's environment map finish the job.
+
+```python
+chrome = material("Chrome", (0.92, 0.94, 0.97), roughness=0.035, metallic=1.0)
+# FONT -> MESH, stand it up on its base, smooth shading by angle, then add softboxes
+txt = bpy.data.objects["Title"]
+bpy.context.view_layer.objects.active = txt
+bpy.ops.object.convert(target="MESH")
+bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35.0))
+```
+
+A beveled text converts to an open mesh: fine for `.glb`, `.blend` and renders, but the STL preflight will reject it until it is remeshed or exported only as GLB. See `tests/projects/16_chrome_text` for the full panel layout.
+
+## 17. Inflatable cushions and soft vinyl forms
+
+An inflatable cushion is a closed solid: a top dome and bottom dome that meet at a pinched perimeter at z=0. Parameterise the plan on a grid (u, v in -1..1) and derive the bulge from both axes: `z = h/2 * ((1 - |u|^p) * (1 - |v|^p)) ** e`, with `p ≈ 2.4` and `e ≈ 0.6`. The edges collapse to zero thickness, giving welded-seam corners; a separate rectangular seam flange loop (`w × sw` section, closed around the perimeter at mid-plane) reads as the welded band. Glossy PVC is roughness 0.18–0.28 with a clearcoat.
+
+**Check the winding after `recalc_face_normals`.** On closed pinched shapes the recalc can consistently orient the whole mesh inward, and the STL preflight then reports `non-positive signed volume`. Guard every custom closed mesh:
+
+```python
+bm = bmesh.new()
+bm.from_mesh(ob.data)
+if bm.calc_volume(signed=True) < 0:
+    bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    ob.data.update()
+bm.free()
+```
+
+For a true cloth-pressure simulation (wrinkles, real inflation), add a Cloth modifier with `use_pressure = True` and sew/pin the perimeter vertex group, bake headless (`bpy.ops.ptcache.bake_all(bake=True)`), then apply the evaluated mesh. It is slower and topology-dependent; use the parametric pillow for GLB/STL deliverables. See `tests/projects/17_inflatable`.

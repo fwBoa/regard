@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--res", "360"]},
+  {"id": "hero", "tool": "shoot", "args": ["--out", "renders_hero", "--studio", "--engine", "CYCLES", "--samples", "36", "--aspect", "4:3", "--res", "720", "--no-sheet", "--views", "", "--lens", "50", "--camera=1.35,-2.75,0.42,0.0,0.0,0.22"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/chrome", "--formats", "glb,blend", "--guide"]}
+]}

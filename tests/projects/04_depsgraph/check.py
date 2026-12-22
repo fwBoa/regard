@@ -1,0 +1,22 @@
+import os
+import _check as C
+
+m = C.load("renders", "manifest.json")
+mc = C.load("renders_camera", "manifest.json")
+e = C.load("out", "mix.export.json")
+C.check("default views", sorted(v["name"] for v in m["views"]) == ["back", "front", "right", "three_quarter", "top"], [v["name"] for v in m["views"]])
+C.check("bbox includes text and instances", C.close(m["size"][0], 0.2, 5e-4) and C.close(m["size"][1], 0.06, 5e-4) and C.close(m["size"][2], 0.028, 5e-4), m["size"])
+C.check("manifest counts curves and instances", m["triangles"] == e["stats"]["triangles"] and m["triangles"] > 500, (m["triangles"], e["stats"]["triangles"]))
+C.check("camera view only", [v["name"] for v in mc["views"]] == ["camera"], [v["name"] for v in mc["views"]])
+C.check("camera file written", os.path.exists(os.path.join("renders_camera", "camera.png")), False)
+C.check("camera manifest entry", mc["views"] and len(mc["views"][0].get("camera", [])) == 3 and len(mc["views"][0].get("target", [])) == 3, mc["views"])
+C.check("export files", sorted(os.path.basename(p) for p in e["files"]) == ["mix.glb", "mix.md"], e["files"])
+guide = C.text("out", "mix.md")
+C.check("guide lists curves/text", "| Label |" in guide and "| Ring |" in guide, "missing Label/Ring")
+C.check("guide lists both pegs with instance labels", guide.count("| PegMesh (Peg_") == 2 and "Peg_A" in guide and "Peg_B" in guide, guide.count("| PegMesh"))
+C.check("guide total triangles", ("Total:" in guide) and (str(e["stats"]["triangles"]) + " triangles") in guide, e["stats"]["triangles"])
+mf = C.load("renders_frame", "manifest.json")
+C.check("frame recorded in manifest", mf.get("frame") == "Plate", mf.get("frame"))
+C.check("frame bbox is the framed object", C.close(mf["size"][0], 0.2, 5e-4) and C.close(mf["size"][1], 0.06, 5e-4) and C.close(mf["size"][2], 0.008, 5e-4), mf["size"])
+C.check("frame sheet written", os.path.exists(os.path.join("renders_frame", "sheet.png")) and os.path.exists(os.path.join("renders_frame", "three_quarter.png")), False)
+C.finish()

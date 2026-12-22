@@ -25,6 +25,12 @@ def mm(value):
 
 DENSITY_PLA = 1.24   # g/cm3
 
+# ---------------------------------------------------------------- guide
+# Read by export.py --guide. TITLE falls back to the output name; ASSEMBLY is an
+# ordered list of steps (leave it empty for a single part).
+TITLE = None
+ASSEMBLY = []
+
 # ---------------------------------------------------------------- parameters
 PARAMS = {
     "width": mm(500),    # 500 mm
