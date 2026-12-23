@@ -16,8 +16,8 @@ TITLE = "Inflatable kids armchair"
 ASSEMBLY = [
     "Inflate Seat, Backrest, Arm_L and Arm_R to firm pressure through their valves.",
     "Weld or glue Seam_Seat around the seat perimeter, Seam_Back on the backrest and the arm seams.",
-    "Slot the backrest base into the rear of the seat and check the 78 degree recline.",
-    "Bond the arm cushions along the seat sides, 5 mm clear of the seat edge.",
+    "Stand the backrest on the floor at the 78 degree recline and weld it to the rear seam of the seat.",
+    "Bond the arm cushions along the seat sides and against the backrest.",
 ]
 
 
@@ -33,7 +33,7 @@ def ensure_outward(ob):
     return ob
 
 
-def pillow(name, w, d, h, mat, nx=44, ny=32, transform=None, power=2.4, exponent=0.62):
+def pillow(name, w, d, h, mat, nx=44, ny=32, transform=None, power=4.0, exponent=0.45):
     """Closed inflated cushion: pinched perimeter at z=0, plump dome above and below."""
     bm = bmesh.new()
 
@@ -102,18 +102,19 @@ if __name__ == "__main__":
     cream = rl.material("VinylCream", (0.76, 0.70, 0.56), roughness=0.22)
     seam_cream = rl.material("SeamCream", (0.52, 0.46, 0.34), roughness=0.40)
 
-    seat_t = Matrix.Translation((0.0, 0.0, 0.080))
-    seat = pillow("Seat", 0.44, 0.40, 0.16, teal, transform=seat_t)
+    # Cushions press into each other by a few millimetres: a gap here reads as a floating part.
+    seat_t = Matrix.Translation((0.0, 0.0, 0.090))
+    seat = pillow("Seat", 0.44, 0.40, 0.18, teal, transform=seat_t)
     seam_seat = seam_frame("Seam_Seat", 0.44, 0.40, seam_teal, transform=seat_t)
 
-    back_t = Matrix.Translation((0.0, 0.150, 0.340)) @ Matrix.Rotation(math.radians(78.0), 4, "X")
-    back = pillow("Backrest", 0.44, 0.32, 0.14, teal, nx=40, ny=28, transform=back_t)
-    seam_back = seam_frame("Seam_Back", 0.44, 0.32, seam_teal, transform=back_t)
+    back_t = Matrix.Translation((0.0, 0.275, 0.2455)) @ Matrix.Rotation(math.radians(78.0), 4, "X")
+    back = pillow("Backrest", 0.44, 0.48, 0.14, teal, ny=44, transform=back_t)
+    seam_back = seam_frame("Seam_Back", 0.44, 0.48, seam_teal, transform=back_t)
 
     parts = [seat, back]
     seams = [seam_seat, seam_back]
     for side, name in ((-1.0, "L"), (1.0, "R")):
-        arm_t = Matrix.Translation((side * 0.290, 0.0, 0.090))
-        parts.append(pillow("Arm_" + name, 0.13, 0.38, 0.18, cream, nx=24, ny=36, transform=arm_t))
-        seams.append(seam_frame("Seam_Arm" + name, 0.13, 0.38, seam_cream, transform=arm_t))
+        arm_t = Matrix.Translation((side * 0.285, 0.045, 0.140))
+        parts.append(pillow("Arm_" + name, 0.15, 0.47, 0.28, cream, nx=24, ny=40, transform=arm_t))
+        seams.append(seam_frame("Seam_Arm" + name, 0.15, 0.47, seam_cream, transform=arm_t))
     rl.report(parts + seams)

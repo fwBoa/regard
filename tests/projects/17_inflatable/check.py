@@ -10,11 +10,16 @@ C.check("all parts printable solids", e["print_ready"] is True and all(r["closed
 files = sorted(os.path.basename(p) for p in e["files"])
 C.check("glb stl blend guide delivered", files == ["chair.blend", "chair.glb", "chair.md", "chair.stl"] and all(os.path.exists(p) for p in e["files"]), files)
 parts = {r["object"]: r for r in e["print"]}
-C.check("inflated seat volume", 8000.0 < parts["Seat"]["volume_cm3"] < 20000.0, parts["Seat"]["volume_cm3"])
+C.check("inflated seat volume", 20000.0 < parts["Seat"]["volume_cm3"] < 28000.0, parts["Seat"]["volume_cm3"])
 C.check("curved bulges create overhang", 0.05 < parts["Seat"]["overhang_ratio"] < 0.45 and 0.05 < parts["Backrest"]["overhang_ratio"] < 0.45, (parts["Seat"].get("overhang_ratio"), parts["Backrest"].get("overhang_ratio")))
 C.check("bed 500 fits every part", e["checks"]["bed"]["fits"] is True, [p["object"] for p in e["checks"]["bed"]["parts"] if not p["fits"]])
 ov = {tuple(o["pair"]): o for o in e["checks"]["overlap"]}
 C.check("seam frames tangent", ov[("Seat", "Seam_Seat")]["evaluated"] and not ov[("Seat", "Seam_Seat")]["interfering"] and ov[("Arm_R", "Seam_ArmR")]["evaluated"] and not ov[("Arm_R", "Seam_ArmR")]["interfering"], [ov[("Seat", "Seam_Seat")], ov[("Arm_R", "Seam_ArmR")]])
+# Welded cushions share a small volume. Zero means a gap (floating part), too much means a fused part.
+for a, b in (("Seat", "Backrest"), ("Seat", "Arm_L"), ("Seat", "Arm_R")):
+    o = ov[(a, b)]
+    smaller = min(parts[a]["volume_cm3"], parts[b]["volume_cm3"])
+    C.check("%s touches %s" % (b, a), o["evaluated"] and 1.0 < o["overlap_cm3"] < 0.05 * smaller, o)
 C.check("section manifest", ms.get("section") == {"axis": "X", "offset": 0.0, "keep": "+"}, ms.get("section"))
 guide = C.text("out", "chair.md")
 C.check("guide eight yes solids and steps", sum(1 for l in guide.splitlines() if l.startswith("| ") and l.rstrip().endswith("| yes | yes |")) == 8 and "1. Inflate Seat" in guide and "4. Bond the arm cushions" in guide, "guide")

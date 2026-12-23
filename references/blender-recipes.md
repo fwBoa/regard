@@ -600,7 +600,7 @@ A beveled text converts to an open mesh: fine for `.glb`, `.blend` and renders, 
 
 ## 17. Inflatable cushions and soft vinyl forms
 
-An inflatable cushion is a closed solid: a top dome and bottom dome that meet at a pinched perimeter at z=0. Parameterise the plan on a grid (u, v in -1..1) and derive the bulge from both axes: `z = h/2 * ((1 - |u|^p) * (1 - |v|^p)) ** e`, with `p ≈ 2.4` and `e ≈ 0.6`. The edges collapse to zero thickness, giving welded-seam corners; a separate rectangular seam flange loop (`w × sw` section, closed around the perimeter at mid-plane) reads as the welded band. Glossy PVC is roughness 0.18–0.28 with a clearcoat.
+An inflatable cushion is a closed solid: a top dome and bottom dome that meet at a pinched perimeter at z=0. Parameterise the plan on a grid (u, v in -1..1) and derive the bulge from both axes: `z = h/2 * ((1 - |u|^p) * (1 - |v|^p)) ** e`, with `p ≈ 2.4` and `e ≈ 0.6` for a flat pillow, or `p ≈ 4` and `e ≈ 0.45` for a full furniture cushion. The edges collapse to zero thickness, giving welded-seam corners; a separate rectangular seam flange loop (`w × sw` section, closed around the perimeter at mid-plane) reads as the welded band. Glossy PVC is roughness 0.18–0.28 with a clearcoat.
 
 **Check the winding after `recalc_face_normals`.** On closed pinched shapes the recalc can consistently orient the whole mesh inward, and the STL preflight then reports `non-positive signed volume`. Guard every custom closed mesh:
 
@@ -613,6 +613,8 @@ if bm.calc_volume(signed=True) < 0:
     ob.data.update()
 bm.free()
 ```
+
+**Make the cushions touch.** The rim of a pillow is far thinner than its centre, so two cushions placed by their nominal heights leave a gap and the part floats. Press neighbours into each other by a few millimetres, then prove it with `--overlap Seat,Backrest`: zero means a gap, more than about 5% of the smaller cushion means a fused part. Confirm in the right and back views.
 
 For a true cloth-pressure simulation (wrinkles, real inflation), add a Cloth modifier with `use_pressure = True` and sew/pin the perimeter vertex group, bake headless (`bpy.ops.ptcache.bake_all(bake=True)`), then apply the evaluated mesh. It is slower and topology-dependent; use the parametric pillow for GLB/STL deliverables. See `tests/projects/17_inflatable`.
 
