@@ -69,6 +69,6 @@ if __name__ == "__main__":
     panel.location = (0.0, -0.0095, 0.270)
     rl.link(panel)
     parts.append(panel)
-    trim = rl.box("ProceduralTrim", (0.0, -0.012, 0.118), (0.30, 0.010, 0.012), proc, bevel=0.002)
+    trim = rl.box("ProceduralTrim", (0.0, -0.0125, 0.140), (0.30, 0.010, 0.012), proc, bevel=0.002)
     parts.append(trim)
     rl.report(parts)

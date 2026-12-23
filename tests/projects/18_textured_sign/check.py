@@ -19,6 +19,7 @@ if os.path.exists(path):
     mats = gltf.get("materials", [])
     tex_mats = [mt for mt in mats if mt.get("pbrMetallicRoughness", {}).get("baseColorTexture")]
     C.check("glb embeds the sign texture", magic == b"glTF" and len(images) >= 1 and len(tex_mats) >= 1, (len(images), len(tex_mats)))
+C.check("no floating part", m["contact"]["floating"] == [], m["contact"])
 guide = C.text("out", "sign.md")
 C.check("guide lists parts", "| ImagePanel |" in guide and "| Backboard |" in guide and "| ProceduralTrim |" in guide, "rows")
 C.check("guide columns Solid and STL", "| Solid | STL |" in guide and guide.count("| yes | yes |") == 6, guide.count("| yes | yes |"))

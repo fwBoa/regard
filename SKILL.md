@@ -24,6 +24,7 @@ The single biggest failure mode in AI 3D work is declaring a model done from the
 | --- | --- |
 | `scripts/shoot.sh` | Build + render fixed views + stitch a contact sheet. Your main loop tool. |
 | `scripts/render_views.py` | Runs inside Blender; camera framing, studio rig, `--section` slice, render, stats. |
+| `scripts/contact.py` | Floating-part check, run automatically by every render and every export. |
 | `scripts/contact_sheet.py` | Stitches views into one labelled image with the measured size. |
 | `scripts/export.py` | GLB / STL / .blend export; STL preflight; advisory `--overhang`, `--bed`, `--overlap` checks and `--guide` parts sheet. |
 | `scripts/screenshot.py` | Screenshots a local Three.js page from fixed angles or scroll positions. |
@@ -87,7 +88,7 @@ Read the sheet image. Then check:
 
 - **Silhouette** — does it read as the thing from 5 m away, in flat black?
 - **Proportions** — compare to the brief's dimensions, not to a feeling.
-- **Contact** — the script prints `base z`; require 0.0000. The `--ground` plane sits at world z=0 on purpose: a floor placed at the model's own base would hide a floating or sunk model instead of showing it.
+- **Contact** — every render and export checks it: the `contact:` line must say `no floating part`. A `floating` warning names the part, the gap in mm and its nearest neighbour; fix it before going on. Parts that hover on purpose (light panels, exploded views) get `ob["regard_float"] = True` in the build script. The check compares objects, not the loose pieces inside a joined mesh, so keep parts separate. The script also prints `base z`; require 0.0000. The `--ground` plane sits at world z=0 on purpose: a floor placed at the model's own base would hide a floating or sunk model instead of showing it.
 - **Overlaps** — are parts intersecting where they should meet, or gapping?
 - **Fused parts** — do limbs/moving parts stay visually separate?
 - **Scale** — is there a human reference? A 1.75 m character should have a 1.65 m eye line.

@@ -14,6 +14,7 @@ file. Topology and winding failures exit with code 2. --allow-broken keeps the
 candidate and records the failures. Mass and fill estimates are advisory.
 
 Advisory checks never change the exit code:
+  (always)               floating parts, see contact.py
   --overhang             downward faces steeper than --overhang-angle (default 45)
   --bed WxDxH            bounding box of each part against a print bed in mm
   --overlap A,B          interference volume between two named parts (repeatable)
@@ -31,6 +32,9 @@ import traceback
 from contextlib import ExitStack
 
 import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from contact import contact_report, contact_summary, contact_warnings  # noqa: E402
 
 DENSITY_PLA = 1.24          # g/cm3
 FILL_WARN = 0.60            # above this, a printed part is probably an uncut boolean
@@ -683,6 +687,12 @@ def write_guide(path, title, reports, info, checks, assembly):
         lines.append("No parts were measured (STL or --guide with a visible mesh is needed).")
     lines.append("")
 
+    if info["contact"]["floating"]:
+        lines.append("## Floating parts")
+        lines.append("")
+        for warning in contact_warnings(info["contact"]):
+            lines.append("- " + warning)
+        lines.append("")
     has_checks = False
     if checks.get("overhang"):
         over = checks["overhang"]
@@ -783,6 +793,9 @@ def main():
     if args.selected and "blend" in formats:
         warnings.append("--selected: the .blend keeps the whole scene (unselected objects included); "
                         "only the GLB, STL and checks use the selection.")
+    contact = contact_report(args.selected)
+    print("[contact]", contact_summary(contact))
+    warnings += contact_warnings(contact)
     reports = []
     failures = []
     written = []
@@ -837,6 +850,7 @@ def main():
         "files": written,
         "stats": stats(args.selected),
         "formats": formats,
+        "contact": contact,
         "warnings": warnings,
         "print": reports,
         "print_failures": failures,

@@ -1,4 +1,4 @@
-"""Toy car: boolean wheel arches, rounded cabin, 14 single-solid parts -> printable STL."""
+"""Toy car: boolean wheel arches, rounded cabin, 17 single-solid parts -> printable STL."""
 import math
 import os
 import sys
@@ -12,7 +12,7 @@ import _lib as rl  # noqa: E402
 
 TITLE = "Toy car with wheel arches"
 ASSEMBLY = [
-    "Press the four wheels onto the axles so they sit inside the body arches with 9 mm clearance.",
+    "Press the four wheels onto the two Axles, held by the Chassis glued under the Body; they sit inside the arches with 9 mm clearance.",
     "Glue the rounded Cabin on top of the Body, centred 12 mm behind the arches.",
     "Bond the four Windows onto the cabin faces and clip the two Bumpers on the body ends.",
     "Set the two Headlights into the front face either side of the centre line.",
@@ -69,4 +69,8 @@ if __name__ == "__main__":
     for name, x, y in (("Wheel_FL", 0.065, -0.058), ("Wheel_FR", 0.065, 0.058),
                        ("Wheel_RL", -0.065, -0.058), ("Wheel_RR", -0.065, 0.058)):
         parts.append(rl.cylinder(name, (x, y, 0.036), 0.036, 0.024, axis="Y", verts=40, mat=rubber))
+    # The chassis carries the axles: without it the body hovers over the wheels.
+    parts.append(rl.box("Chassis", (0.0, 0.0, 0.03775), (0.150, 0.080, 0.0195), rubber))
+    for name, x in (("Axle_F", 0.065), ("Axle_R", -0.065)):
+        parts.append(rl.cylinder(name, (x, 0.0, 0.036), 0.005, 0.136, axis="Y", verts=24, mat=chrome))
     rl.report(parts)

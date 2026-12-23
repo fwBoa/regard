@@ -20,6 +20,7 @@ for a, b in (("Seat", "Backrest"), ("Seat", "Arm_L"), ("Seat", "Arm_R")):
     o = ov[(a, b)]
     smaller = min(parts[a]["volume_cm3"], parts[b]["volume_cm3"])
     C.check("%s touches %s" % (b, a), o["evaluated"] and 1.0 < o["overlap_cm3"] < 0.05 * smaller, o)
+C.check("no floating part", m["contact"]["floating"] == [], m["contact"])
 C.check("section manifest", ms.get("section") == {"axis": "X", "offset": 0.0, "keep": "+"}, ms.get("section"))
 guide = C.text("out", "chair.md")
 C.check("guide eight yes solids and steps", sum(1 for l in guide.splitlines() if l.startswith("| ") and l.rstrip().endswith("| yes | yes |")) == 8 and "1. Inflate Seat" in guide and "4. Bond the arm cushions" in guide, "guide")

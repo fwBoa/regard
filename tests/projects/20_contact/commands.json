@@ -1,0 +1,6 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "renders", "--studio", "--ground", "--views", "front", "--res", "320"]},
+  {"id": "section", "tool": "shoot", "args": ["--out", "renders_section", "--views", "front", "--res", "200", "--section", "Z:25mm:+"]},
+  {"id": "lifted", "tool": "shoot", "no_build": true, "args": ["--build", "lifted.py", "--out", "renders_lifted", "--views", "front", "--res", "200"]},
+  {"id": "export", "tool": "export", "args": ["--out", "out/contact", "--formats", "glb", "--guide"]}
+]}

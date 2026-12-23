@@ -614,7 +614,7 @@ if bm.calc_volume(signed=True) < 0:
 bm.free()
 ```
 
-**Make the cushions touch.** The rim of a pillow is far thinner than its centre, so two cushions placed by their nominal heights leave a gap and the part floats. Press neighbours into each other by a few millimetres, then prove it with `--overlap Seat,Backrest`: zero means a gap, more than about 5% of the smaller cushion means a fused part. Confirm in the right and back views.
+**Make the cushions touch.** The rim of a pillow is far thinner than its centre, so two cushions placed by their nominal heights leave a gap and the part floats. Press neighbours into each other by a few millimetres. The automatic contact check reports a gap; `--overlap Seat,Backrest` measures the opposite mistake, where more than about 5% of the smaller cushion means a fused part. Confirm in the right and back views.
 
 For a true cloth-pressure simulation (wrinkles, real inflation), add a Cloth modifier with `use_pressure = True` and sew/pin the perimeter vertex group, bake headless (`bpy.ops.ptcache.bake_all(bake=True)`), then apply the evaluated mesh. It is slower and topology-dependent; use the parametric pillow for GLB/STL deliverables. See `tests/projects/17_inflatable`.
 

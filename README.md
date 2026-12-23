@@ -112,6 +112,8 @@ Build the scene and render the five views into `renders/sheet.png`:
 scripts/shoot.sh --build build.py --out renders --studio --ground
 ```
 
+Every render and every export also checks contact: a part that nothing links to the floor is reported with its gap and nearest neighbour. Set `ob["regard_float"] = True` in the build script for a part that hovers on purpose.
+
 Add the underside before delivery:
 
 ```bash
@@ -194,7 +196,7 @@ and rotated parts, linked material sockets and bare faces, mesh edge cases
 (non-manifold, inconsistent winding, loose vertex), chrome lettering with
 softbox reflections, a pinched-seam inflatable armchair with welded seams, a
 UV-textured sign (image texture vs procedural material warnings) and a swept
-helical spring. `--baseline` prints every check that flipped from pass to fail
+helical spring, and floating-part detection. `--baseline` prints every check that flipped from pass to fail
 (regression) or fail to pass (fixed), and exits non-zero on regressions.
 
 ## What it touches

@@ -23,6 +23,9 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from contact import contact_report, contact_summary, contact_warnings  # noqa: E402
+
 VIEWS = {
     # name: (azimuth degrees, elevation degrees). Azimuth 0 = camera on -Y (Blender front).
     "front": (0, 0),
@@ -544,6 +547,9 @@ def main():
     triangles = scene_stats(frame)
     for name, count, total in bare:
         warnings.append("%s: %d of %d faces without an assigned material." % (name, count, total))
+    contact = contact_report()          # before --section: a cut would open false gaps
+    log("contact:", contact_summary(contact))
+    warnings += contact_warnings(contact)
     for w in warnings:
         log("WARNING:", w)
 
@@ -639,6 +645,7 @@ def main():
         "size": [round(v, 5) for v in size],
         "triangles": triangles,
         "faces_without_material": {name: count for name, count, _ in bare},
+        "contact": contact,
         "warnings": warnings,
         "orbit": args.orbit,
         "views": paths,

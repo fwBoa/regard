@@ -82,4 +82,7 @@ if __name__ == "__main__":
     rl.add_box_matrix(bbm, Matrix.Translation((2.20, -2.4, 0.70)), (0.12, 0.04, 0.9))
     amber_panel = rl.object_from_bmesh("SoftboxAmber", bbm, amber)
 
+    for panel in (top_panel, side_panels, teal_panel, amber_panel):
+        panel["regard_float"] = True      # studio lights hang in the air on purpose
+
     rl.report([txt, floor, backdrop])
