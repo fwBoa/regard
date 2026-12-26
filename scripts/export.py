@@ -33,6 +33,11 @@ from contextlib import ExitStack
 
 import bpy
 
+# An object name outside the console's code page must not stop the run (Windows).
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(errors="replace")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contact import contact_report, contact_summary, contact_warnings  # noqa: E402
 

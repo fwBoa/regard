@@ -23,6 +23,11 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+# An object name outside the console's code page must not stop the run (Windows).
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(errors="replace")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contact import contact_report, contact_summary, contact_warnings  # noqa: E402
 
@@ -49,7 +54,7 @@ def parse_args():
     p.add_argument("--out", default="renders", help="output directory")
     p.add_argument("--build", default=None, help="Python file to execute before rendering")
     p.add_argument("--fresh", action="store_true",
-                   help="start from an empty scene (shoot.sh sets this when no .blend is given)")
+                   help="start from an empty scene (regard.py sets this when no .blend is given)")
     p.add_argument("--views", default="front,three_quarter,right,back,top",
                    help="comma separated: " + ",".join(VIEWS))
     p.add_argument("--res", type=int, default=720, help="long edge in pixels")
@@ -67,7 +72,7 @@ def parse_args():
     p.add_argument("--orbit", type=int, default=0,
                    help="render N frames around the subject instead of still views (turntable)")
     p.add_argument("--orbit-elevation", type=float, default=10.0)
-    p.add_argument("--no-sheet", action="store_true", help="skip contact sheet (the shell does it)")
+    p.add_argument("--no-sheet", action="store_true", help="skip contact sheet (regard.py stitches it)")
     p.add_argument("--section", default=None, metavar="AXIS:OFFSET[:+|-]",
                    help="slice the model with a plane, e.g. Y:0 or X:120mm. '+' keeps the "
                         "positive side (default), '-' the negative side. Metres, or add mm")

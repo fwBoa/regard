@@ -13,7 +13,7 @@ Each project folder contains:
     python3 tests/evaluate.py --only overhang,fit     # subset
     python3 tests/evaluate.py --list
 
-Environment: BLENDER=/path/to/blender (default macOS app path, then PATH),
+Environment: BLENDER=/path/to/blender (default: see scripts/regard.py),
 REGARD_PYTHON=python with Pillow/Playwright when python3 lacks them.
 """
 import argparse
@@ -31,18 +31,9 @@ PROJECTS = os.path.join(HERE, "projects")
 CHECK_HELPER = os.path.join(PROJECTS, "_check.py")
 LIB_HELPER = os.path.join(PROJECTS, "_lib.py")
 
-
-def find_blender():
-    env = os.environ.get("BLENDER")
-    if env and os.path.isfile(env) and os.access(env, os.X_OK):
-        return env
-    mac = "/Applications/Blender.app/Contents/MacOS/Blender"
-    if os.path.isfile(mac) and os.access(mac, os.X_OK):
-        return mac
-    found = shutil.which("blender")
-    if found:
-        return found
-    raise SystemExit("Blender not found. Set BLENDER=/path/to/blender.")
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from regard import require_blender  # noqa: E402
 
 
 def skill_version(skill_dir):
@@ -61,10 +52,20 @@ def load_commands(proj_dir):
         return json.load(f).get("steps", [])
 
 
-def run_step(step, work, skill, blender, python_bin):
+def run_step(step, work, skill, blender, python_bin, samples=0):
     tool = step["tool"]
     args = [str(a) for a in step.get("args", [])]
-    if tool == "shoot":
+    launcher = os.path.join(skill, "scripts", "regard.py")
+    if tool == "shoot" and samples:
+        args += ["--samples", str(samples)]
+    if tool in ("shoot", "export") and os.path.exists(launcher):
+        cmd = [python_bin, launcher, tool]
+        if step.get("blend"):
+            cmd += ["--blend", step["blend"]]
+        if not step.get("no_build"):
+            cmd += ["--build", "build.py"]
+        cmd += args
+    elif tool == "shoot":  # versions up to 1.2.0 have no launcher
         cmd = [os.path.join(skill, "scripts", "shoot.sh")]
         if not step.get("no_build"):
             cmd += ["--build", "build.py"]
@@ -84,7 +85,7 @@ def run_step(step, work, skill, blender, python_bin):
     else:
         raise ValueError("unknown tool: %s" % tool)
     proc = subprocess.run(cmd, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, errors="replace")
+                          encoding="utf-8", errors="replace")
     log_path = os.path.join(work, "logs", step["id"] + ".log")
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     with open(log_path, "w", encoding="utf-8") as f:
@@ -94,7 +95,7 @@ def run_step(step, work, skill, blender, python_bin):
             "ok": proc.returncode == expected}
 
 
-def run_project(name, skill, blender, python_bin, keep):
+def run_project(name, skill, blender, python_bin, keep, samples=0):
     proj_dir = os.path.join(PROJECTS, name)
     work = tempfile.mkdtemp(prefix="regard-eval-%s-" % name)
     try:
@@ -112,12 +113,12 @@ def run_project(name, skill, blender, python_bin, keep):
             shutil.copy2(LIB_HELPER, os.path.join(work, "_lib.py"))
         steps = []
         for step in load_commands(proj_dir):
-            steps.append(run_step(step, work, skill, blender, python_bin))
+            steps.append(run_step(step, work, skill, blender, python_bin, samples))
         checks = []
         check_script = os.path.join(proj_dir, "check.py")
         if os.path.exists(check_script):
             proc = subprocess.run([python_bin, "check.py"], cwd=work, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, text=True, errors="replace")
+                                  stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
             result_path = os.path.join(work, "checks.json")
             if os.path.exists(result_path):
                 try:
@@ -211,8 +212,11 @@ def main():
     ap.add_argument("--json", default="")
     ap.add_argument("--md", default="")
     ap.add_argument("--baseline", default="", help="previous report.json to diff against")
+    ap.add_argument("--samples", type=int, default=0,
+                    help="override render samples, e.g. 4 on a machine without a graphics card")
     ap.add_argument("--keep", default="", help="copy each work dir under this parent folder")
     args = ap.parse_args()
+    sys.stdout.reconfigure(errors="replace")
 
     names = sorted(d for d in os.listdir(args.projects)
                    if os.path.isdir(os.path.join(args.projects, d)) and os.path.exists(os.path.join(args.projects, d, "commands.json")))
@@ -228,7 +232,7 @@ def main():
         return 0
 
     skill = os.path.abspath(args.skill)
-    blender = find_blender()
+    blender = require_blender()
     python_bin = os.environ.get("REGARD_PYTHON") or sys.executable
     env_path = os.environ.get("PATH", "")
     if os.environ.get("REGARD_PYTHON"):
@@ -236,7 +240,8 @@ def main():
 
     report = {"skill": skill, "version": skill_version(skill), "projects": {}}
     for name in names:
-        report["projects"][name] = run_project(name, skill, blender, python_bin, args.keep)
+        report["projects"][name] = run_project(name, skill, blender, python_bin, args.keep, args.samples)
+        print("[eval] %s %s" % (name, "ok" if report["projects"][name]["ok"] else "failed"), file=sys.stderr, flush=True)
 
     total = sum(len(r["checks"]) for r in report["projects"].values())
     ok = sum(sum(1 for c in r["checks"] if c["ok"]) for r in report["projects"].values())
@@ -254,7 +259,8 @@ def main():
             json.dump(report, f, indent=2)
     if args.md:
         write_markdown(report, args.md)
-    return 1 if (ok != total or regressions) else 0
+    all_ok = all(r["ok"] for r in report["projects"].values())  # failed steps count too
+    return 0 if all_ok and not regressions else 1
 
 
 if __name__ == "__main__":

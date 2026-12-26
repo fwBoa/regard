@@ -26,7 +26,7 @@ Then ask for the object you want — *"a matte white ceramic pour-over dripper, 
 brief → blockout → render → look → fix form → render → look → material + light → render → look → export
 ```
 
-Every step ends in a render. `scripts/shoot.sh` is the loop tool: it builds the scene, renders fixed views and stitches them into one labelled contact sheet, so a single image tells you whether the last change helped or hurt.
+Every step ends in a render. `regard.py shoot` is the loop tool: it builds the scene, renders fixed views and stitches them into one labelled contact sheet, so a single image tells you whether the last change helped or hurt.
 
 Three builds that used this skill:
 
@@ -68,7 +68,8 @@ Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For m
 
 | Path | What it is |
 | --- | --- |
-| `scripts/shoot.sh` | Build + render fixed views + stitch a contact sheet. The main loop tool. |
+| `scripts/regard.py` | The launcher, on macOS, Windows and Linux: `shoot` renders the fixed views and stitches the contact sheet, `export` delivers the files, `doctor` lists what is installed. |
+| `scripts/shoot.sh` | Shortcut for `regard.py shoot` on macOS and Linux. |
 | `scripts/render_views.py` | Runs inside Blender: camera framing, studio rig, render, stats. |
 | `scripts/contact_sheet.py` | Stitches views into one labelled image. |
 | `scripts/export.py` | GLB / STL / .blend export with polygon stats. |
@@ -78,7 +79,7 @@ Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For m
 | `assets/brief.md` | Production brief template with a worked example. |
 | `tests/smoke.sh` | Regression smoke test: runs the public commands on the build template in a temp folder. |
 | `tests/evaluate.py` | Version evaluation harness: runs the project corpus against this checkout or `--skill DIR`, scores every check and diffs `--baseline`. |
-| `tests/projects/` | Project corpus: 19 projects, each with `build.py`, `commands.json` and `check.py`. |
+| `tests/projects/` | Project corpus: 21 projects, each with `build.py`, `commands.json` and `check.py`. |
 | `references/blender-recipes.md` | Verified Blender 5.x code patterns. Read before writing much `bpy`. |
 | `references/characters.md` | Proportions, character blockout, rigging, face. |
 | `references/materials-lighting.md` | PBR values, lighting rigs, why things look plastic. |
@@ -86,14 +87,22 @@ Use `npx skills add fwBoa/regard --list` to see which skill the CLI finds. For m
 
 ## Requirements
 
-Blender 5.x, plus Python 3 for the two helper scripts.
+Blender 5.x and Python 3, on macOS, Windows or Linux. Every push runs the project corpus on the three systems.
 
 ```bash
 pip install pillow playwright
 playwright install chromium   # only needed for screenshot.py
 ```
 
-`shoot.sh` looks for Blender in the macOS app path, then on `PATH`. Set `BLENDER=/path/to/blender` to point it elsewhere.
+`regard.py` finds Blender in its usual install folders and on `PATH`. Set the `BLENDER` environment variable to the executable to point it elsewhere. Check your machine with:
+
+```bash
+python3 scripts/regard.py doctor
+```
+
+**On Windows**, type `python` (or `py`) instead of `python3`. In PowerShell or cmd, write each command on one line, without the trailing `\`.
+
+EEVEE needs a graphics card. Without one, add `--engine CYCLES` to the render commands; it is slower but runs on the processor.
 
 Install FFmpeg to encode turntable frames as MP4. The PNG frames are available with or without FFmpeg.
 
@@ -109,7 +118,7 @@ The agent runs these for you. To run them by hand, start from the skill folder a
 Build the scene and render the five views into `renders/sheet.png`:
 
 ```bash
-scripts/shoot.sh --build build.py --out renders --studio --ground
+python3 scripts/regard.py shoot --build build.py --out renders --studio --ground
 ```
 
 Every render and every export also checks contact: a part that nothing links to the floor is reported with its gap and nearest neighbour. Set `ob["regard_float"] = True` in the build script for a part that hovers on purpose.
@@ -117,40 +126,40 @@ Every render and every export also checks contact: a part that nothing links to 
 Add the underside before delivery:
 
 ```bash
-scripts/shoot.sh --build build.py --out renders_final --studio --ground \
+python3 scripts/regard.py shoot --build build.py --out renders_final --studio --ground \
   --views front,three_quarter,right,back,top,bottom --res 900
 ```
 
 Render a turntable to `turntable/orbit.mp4`:
 
 ```bash
-scripts/shoot.sh --build build.py --out turntable --studio --ground --orbit 48 --res 720
+python3 scripts/regard.py shoot --build build.py --out turntable --studio --ground --orbit 48 --res 720
 ```
 
-Export the model. `blender` stands for your Blender binary, for example `/Applications/Blender.app/Contents/MacOS/Blender` on macOS.
+Export the model:
 
 ```bash
-blender -b -P scripts/export.py -- --build build.py --out out/model --formats glb,stl,blend --mm
+python3 scripts/regard.py export --build build.py --out out/model --formats glb,stl,blend --mm
 ```
 
 Slice the model at a plane and render the cut (orange cap):
 
 ```bash
-scripts/shoot.sh --build build.py --out renders_section --studio --ground \
+python3 scripts/regard.py shoot --build build.py --out renders_section --studio --ground \
   --views three_quarter,front --section Y:0
 ```
 
 Run the advisory print checks and write the parts sheet (`out/model.md`):
 
 ```bash
-blender -b -P scripts/export.py -- --build build.py --out out/model --formats glb,stl --mm \
+python3 scripts/regard.py export --build build.py --out out/model --formats glb,stl --mm \
   --overhang --bed 220x220x250 --overlap Body,Detail --guide
 ```
 
 Render a photo-matching view (portrait phone framing, Cycles for a mirror wall):
 
 ```bash
-scripts/shoot.sh --build build.py --out renders_photo --views "" --no-sheet \
+python3 scripts/regard.py shoot --build build.py --out renders_photo --views= --no-sheet \
   --camera=-1.95,-0.15,1.30,-0.15,1.00,0.82 --lens 24 --aspect 9:16 \
   --engine CYCLES --res 1080 --samples 48
 ```
@@ -161,7 +170,7 @@ Capture a Three.js page from four fixed angles:
 python3 scripts/screenshot.py assets/web-starter --views 4 --out shots
 ```
 
-Run the regression smoke test (temporary folder, nothing written into the skill):
+Run the regression smoke test on macOS or Linux (temporary folder, nothing written into the skill):
 
 ```bash
 tests/smoke.sh --json summary.json
@@ -180,6 +189,7 @@ python3 tests/evaluate.py --json report.json              # score this checkout
 python3 tests/evaluate.py --skill /path/to/old --json old.json
 python3 tests/evaluate.py --baseline old.json --md diff.md  # regressions and fixes
 python3 tests/evaluate.py --only 07_toy_car,08_geonodes
+python3 tests/evaluate.py --samples 4                   # faster, for machines without a graphics card
 python3 tests/evaluate.py --list
 ```
 
@@ -196,7 +206,8 @@ and rotated parts, linked material sockets and bare faces, mesh edge cases
 (non-manifold, inconsistent winding, loose vertex), chrome lettering with
 softbox reflections, a pinched-seam inflatable armchair with welded seams, a
 UV-textured sign (image texture vs procedural material warnings) and a swept
-helical spring, and floating-part detection. `--baseline` prints every check that flipped from pass to fail
+helical spring, floating-part detection, and names and folders
+with spaces, accents and non-Latin characters. `--baseline` prints every check that flipped from pass to fail
 (regression) or fail to pass (fixed), and exits non-zero on regressions.
 
 ## What it touches

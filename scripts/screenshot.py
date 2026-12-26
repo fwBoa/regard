@@ -22,7 +22,10 @@ import sys
 import threading
 import urllib.parse
 
-from playwright.sync_api import sync_playwright
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sys.exit("Playwright not available: %s -m pip install playwright" % sys.executable)
 
 MIME = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".js": "text/javascript",
         ".mjs": "text/javascript", ".css": "text/css", ".wasm": "application/wasm",
@@ -80,7 +83,10 @@ def main():
     paths = []
     try:
         with sync_playwright() as p:
-            launch = dict(args=["--use-angle=metal", "--enable-webgl", "--ignore-gpu-blocklist"])
+            # Metal exists on macOS only. Elsewhere Chrome picks its own backend, and may fall
+            # back to software WebGL on a machine without a graphics card.
+            backend = "--use-angle=metal" if sys.platform == "darwin" else "--enable-unsafe-swiftshader"
+            launch = dict(args=[backend, "--enable-webgl", "--ignore-gpu-blocklist"])
             try:
                 browser = p.chromium.launch(channel="chrome", **launch)
             except Exception:

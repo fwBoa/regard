@@ -28,18 +28,8 @@ if [[ -n "${REGARD_PYTHON:-}" ]]; then
   export PATH
 fi
 
-find_blender() {
-  if [[ -n "${BLENDER:-}" && -x "${BLENDER}" ]]; then echo "$BLENDER"; return; fi
-  if [[ -x "/Applications/Blender.app/Contents/MacOS/Blender" ]]; then
-    echo "/Applications/Blender.app/Contents/MacOS/Blender"; return
-  fi
-  command -v blender || true
-}
-BLENDER_BIN="$(find_blender)"
-if [[ -z "$BLENDER_BIN" ]]; then
-  echo "smoke: Blender not found. Set BLENDER=/path/to/blender." >&2
-  exit 1
-fi
+BLENDER_BIN="$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$HERE/../scripts" \
+  python3 -c 'import regard; print(regard.require_blender())')"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/regard-smoke.XXXXXX")"
 cleanup() { rm -rf "$WORK"; }

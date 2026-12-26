@@ -1,0 +1,5 @@
+{"steps": [
+  {"id": "shoot", "tool": "shoot", "args": ["--out", "rendus d'été 木", "--studio", "--ground", "--views", "front", "--res", "160"]},
+  {"id": "photo_only", "tool": "shoot", "args": ["--out=vue photo", "--views=", "--res", "120", "--camera=-0.4,-0.4,0.3,0,0,0.05"]},
+  {"id": "export", "tool": "export", "args": ["--out", "pièces à imprimer/bloc 木", "--formats", "glb,stl,blend", "--mm", "--guide"]}
+]}

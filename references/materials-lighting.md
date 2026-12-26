@@ -54,7 +54,7 @@ Two reminders:
 Contrast ratios: 4:1 (key:fill) for drama and character shots, 2:1 for product
 and technical views.
 
-Use `--studio` in `shoot.sh` for this rig with sane values relative to the
+Use `--studio` in `regard.py shoot` for this rig with sane values relative to the
 object's size. For final renders, an HDRI from Poly Haven usually beats it: it
 gives every angle something believable to reflect.
 

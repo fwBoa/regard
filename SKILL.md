@@ -22,7 +22,8 @@ The single biggest failure mode in AI 3D work is declaring a model done from the
 
 | Path | What it is |
 | --- | --- |
-| `scripts/shoot.sh` | Build + render fixed views + stitch a contact sheet. Your main loop tool. |
+| `scripts/regard.py` | The launcher, on macOS, Windows and Linux: `shoot` builds, renders fixed views and stitches a contact sheet; `export` delivers the files; `doctor` lists what is installed. Your main loop tool. |
+| `scripts/shoot.sh` | Shortcut for `regard.py shoot` on macOS and Linux. |
 | `scripts/render_views.py` | Runs inside Blender; camera framing, studio rig, `--section` slice, render, stats. |
 | `scripts/contact.py` | Floating-part check, run automatically by every render and every export. |
 | `scripts/contact_sheet.py` | Stitches views into one labelled image with the measured size. |
@@ -36,7 +37,9 @@ The single biggest failure mode in AI 3D work is declaring a model done from the
 | `references/web-three.md` | Three.js scene, GLB delivery, GSAP camera moves. |
 | `assets/brief.md` | Production brief template + worked example. |
 
-Blender 5.x renders headlessly with EEVEE, usually 1–2 s per view; the first run can take longer while shaders compile. `shoot.sh` looks for Blender in the macOS app path, then on `PATH`; set `BLENDER=/path/to/blender` to point it elsewhere.
+Blender 5.x renders headlessly with EEVEE, usually 1–2 s per view; the first run can take longer while shaders compile. `regard.py` finds Blender in its usual install folders and on `PATH`; set the `BLENDER` environment variable to the executable to point it elsewhere. If anything is missing, run `python3 <skill-dir>/scripts/regard.py doctor`.
+
+**On Windows**, type `python` (or `py`) where the commands below say `python3`, and in PowerShell or cmd write each command on one line, without the trailing `\`. On a machine without a graphics card, EEVEE may not start: add `--engine CYCLES`.
 
 The scripts live in this skill's `scripts/` directory; that is what `<skill-dir>` means below. Start any build by copying `assets/build-template.py` rather than typing the boilerplate again.
 
@@ -79,7 +82,7 @@ Build the volumes as separate objects first. This is not a rough draft to be thr
 Run the loop:
 
 ```bash
-<skill-dir>/scripts/shoot.sh --build build.py --out renders --studio --ground
+python3 <skill-dir>/scripts/regard.py shoot --build build.py --out renders --studio --ground
 ```
 
 `--studio` adds a key/fill/rim rig; `--ground` adds a floor so you can see contact. The script writes `renders/sheet.png` — a labelled 5-view contact sheet — and prints the bounding-box size and triangle count.
@@ -131,7 +134,7 @@ Always render materials on the real model, with the final camera, not on a test 
 Final check, all at once:
 
 ```bash
-<skill-dir>/scripts/shoot.sh --build build.py --out renders_final --studio --ground \
+python3 <skill-dir>/scripts/regard.py shoot --build build.py --out renders_final --studio --ground \
   --views front,three_quarter,right,back,top,bottom --res 900
 ```
 
@@ -142,7 +145,7 @@ Every contact sheet prints the measured `X × Y × Z mm` and triangle count. To
 see inside a hollow shell or check wall thickness, slice the model:
 
 ```bash
-<skill-dir>/scripts/shoot.sh --build build.py --out renders_section --studio --ground \
+python3 <skill-dir>/scripts/regard.py shoot --build build.py --out renders_section --studio --ground \
   --views three_quarter,front --section Y:0
 ```
 
@@ -157,14 +160,14 @@ bounding box and exterior camera positions hit enclosing walls, so add an exact
 viewpoint with `--camera`:
 
 ```bash
-<skill-dir>/scripts/shoot.sh --build build.py --out renders_photo --views "" \
+python3 <skill-dir>/scripts/regard.py shoot --build build.py --out renders_photo --views= \
   --camera=-1.95,-0.15,1.30,-0.15,1.00,0.82 --lens 24 --aspect 9:16 \
   --engine CYCLES --res 1080
 ```
 
 `--camera X,Y,Z,TX,TY,TZ` places the camera at the first triple and looks at the
 second (metres). Write `--camera=...` when the first number is negative. It
-renders as `camera.png`; pass `--views ''` to render only that view (or keep the
+renders as `camera.png`; pass `--views=` to render only that view (or keep the
 standard views as well). Use `--engine CYCLES` for true mirror reflections, and
 `--lens` (wide angle ~20-26 mm, product ~50-85 mm) and `--aspect` (9:16 for a
 phone photo) to match the shot.
@@ -172,7 +175,7 @@ phone photo) to match the shot.
 Export with:
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b -P <skill-dir>/scripts/export.py -- \
+python3 <skill-dir>/scripts/regard.py export \
   --build build.py --out out/model --formats glb,blend
 ```
 
@@ -192,7 +195,7 @@ the exit code, and never replace a real slicer preview or a test print:
 Turntable video (showcase / proof of all sides):
 
 ```bash
-<skill-dir>/scripts/shoot.sh --build build.py --out turntable --studio --ground \
+python3 <skill-dir>/scripts/regard.py shoot --build build.py --out turntable --studio --ground \
   --orbit 48 --res 720
 # writes turntable/orbit.mp4 (24 fps, H.264)
 ```

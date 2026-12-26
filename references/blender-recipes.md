@@ -24,11 +24,11 @@ API has enough version drift that guessing costs render cycles.
 ## 1. Run headless
 
 ```bash
-B=/Applications/Blender.app/Contents/MacOS/Blender
-$B -b -P build.py                       # run a build script
-$B -b model.blend -P script.py          # operate on an existing file
-$B -b --factory-startup -P build.py     # ignore user prefs/addons (fast, reproducible)
-$B -b -P build.py -- --arg 1            # your own args after `--`
+B="${BLENDER:-blender}"                 # `regard.py doctor` prints the path to use on this machine
+"$B" -b -P build.py                       # run a build script
+"$B" -b model.blend -P script.py          # operate on an existing file
+"$B" -b --factory-startup -P build.py     # ignore user prefs/addons (fast, reproducible)
+"$B" -b -P build.py -- --arg 1            # your own args after `--`
 ```
 
 `bpy.ops.wm.save_as_mainfile(filepath=...)` writes the .blend. Always keep the

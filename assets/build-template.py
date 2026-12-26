@@ -3,9 +3,8 @@
 Everything that a later change might touch goes in PARAMS. Rerunning this file
 must reproduce the model from an empty scene, so never depend on a .blend.
 
-    <skill-dir>/scripts/shoot.sh --build build.py --out renders --studio --ground
-    /Applications/Blender.app/Contents/MacOS/Blender -b -P <skill-dir>/scripts/export.py \
-        -- --build build.py --out out/model --formats glb,blend
+    python3 <skill-dir>/scripts/regard.py shoot --build build.py --out renders --studio --ground
+    python3 <skill-dir>/scripts/regard.py export --build build.py --out out/model --formats glb,blend
 """
 
 import math

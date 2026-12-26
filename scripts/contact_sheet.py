@@ -16,7 +16,7 @@ import sys
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
-    sys.exit("Pillow not available: pip3 install pillow")
+    sys.exit("Pillow not available: %s -m pip install pillow" % sys.executable)
 
 
 def font(size):
@@ -24,15 +24,21 @@ def font(size):
         "/System/Library/Fonts/Helvetica.ttc",
         "/System/Library/Fonts/Supplemental/Arial.ttf",
         "/Library/Fonts/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        # Bare names: Pillow looks them up in the Windows and Linux font folders.
+        "arial.ttf",
+        "DejaVuSans.ttf",
+        "LiberationSans-Regular.ttf",
+        "NotoSans-Regular.ttf",
     ]
     for c in candidates:
-        if os.path.exists(c):
-            try:
-                return ImageFont.truetype(c, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+        try:
+            return ImageFont.truetype(c, size)
+        except OSError:
+            pass
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # Pillow < 10.1: fixed size only
+        return ImageFont.load_default()
 
 
 def mm_label(metres):
@@ -166,6 +172,8 @@ def main():
 
     out = args.out or default_out
     sheet.save(out)
+    if hasattr(sys.stdout, "reconfigure"):  # folder names outside the console's code page (Windows)
+        sys.stdout.reconfigure(errors="replace")
     print("sheet:", out, sheet.size)
 
 
