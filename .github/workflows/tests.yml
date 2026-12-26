@@ -1,0 +1,101 @@
+name: tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLENDER_VERSION: 5.2.6
+  BLENDER_URL: https://download.blender.org/release/Blender5.2
+  MESA_VERSION: 26.3.3
+
+jobs:
+  corpus:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pillow playwright
+
+      # Blender goes to a usual install folder and stays off PATH: regard.py has to find it.
+      - name: Install Blender (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ffmpeg xvfb libegl1 libgl1 libgl1-mesa-dri libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6
+          curl -fsSL "$BLENDER_URL/blender-$BLENDER_VERSION-linux-x64.tar.xz" | sudo tar -xJ -C /opt
+      - name: Install Blender (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSLo blender.dmg "$BLENDER_URL/blender-$BLENDER_VERSION-macos-arm64.dmg"
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/blender blender.dmg
+          cp -R /tmp/blender/Blender.app /Applications/
+      - name: Install Blender (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          curl.exe -fsSLo blender.zip "$env:BLENDER_URL/blender-$env:BLENDER_VERSION-windows-x64.zip"
+          $root = "$env:ProgramFiles\Blender Foundation"
+          7z x blender.zip "-o$root" -y | Out-Null
+          Rename-Item "$root\blender-$env:BLENDER_VERSION-windows-x64" "Blender 5.2"
+          # The runner has no graphics card: Mesa provides software OpenGL to EEVEE.
+          curl.exe -fsSLo mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/mesa3d-$env:MESA_VERSION-release-msvc.7z"
+          7z x mesa.7z -omesa -y | Out-Null
+          Copy-Item mesa\x64\*.dll "$root\Blender 5.2"
+          "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV
+
+      - run: python scripts/regard.py doctor
+
+      - name: README commands in Windows PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Copy-Item assets\build-template.py build.py
+          python scripts/regard.py shoot --build build.py --out renders --engine CYCLES --samples 4 --res 160 --views front,right
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/regard.py shoot --build build.py --out photo --engine CYCLES --samples 4 --res 160 --views= --no-sheet --camera=-1.95,-0.15,1.30,-0.15,1.00,0.82 --lens 24 --aspect 9:16
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/regard.py export --build build.py --out out/model --formats glb,stl --mm --bed 220x220x250 --overlap Body,Detail --guide
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Test-Path renders\sheet.png) -or -not (Test-Path photo\camera.png) -or -not (Test-Path out\model.md)) { exit 1 }
+
+      - name: Project corpus
+        shell: bash
+        run: |
+          run=(python tests/evaluate.py --md report.md --keep work --samples 4)
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run -a "${run[@]}"); fi
+          "${run[@]}"
+
+      - name: Three.js capture
+        shell: bash
+        run: |
+          python -m playwright install chromium
+          python scripts/screenshot.py assets/web-starter --views 2 --scale 1 --no-sheet --out work/web | tee shots.json
+          python -c "import json; e = json.load(open('shots.json'))['errors']; bad = [x for x in e if '404' not in x]; assert not bad, bad"
+
+      - if: always()
+        shell: bash
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: work-${{ matrix.os }}
+          path: |
+            work/**/*.log
+            work/**/*.png
+            work/**/checks.json
+          retention-days: 5
