@@ -40,21 +40,21 @@ cd "$WORK"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-echo "[smoke] 1/9 default loop"
+echo "[smoke] 1/10 default loop"
 "$SKILL/scripts/shoot.sh" --build build.py --out renders --studio --ground > renders.log 2>&1 \
   || { cat renders.log; fail "shoot.sh default failed"; }
 
-echo "[smoke] 2/9 six final views"
+echo "[smoke] 2/10 six final views"
 "$SKILL/scripts/shoot.sh" --build build.py --out renders_final --studio --ground \
   --views front,three_quarter,right,back,top,bottom --res 900 > final.log 2>&1 \
   || { cat final.log; fail "shoot.sh final views failed"; }
 
-echo "[smoke] 3/9 export glb,stl,blend --mm"
+echo "[smoke] 3/10 export glb,stl,blend --mm"
 "$BLENDER_BIN" -b -P "$SKILL/scripts/export.py" -- \
   --build build.py --out out/model --formats glb,stl,blend --mm > export.log 2>&1 \
   || { cat export.log; fail "export.py failed"; }
 
-echo "[smoke] 4/9 broken STL is refused with code 2"
+echo "[smoke] 4/10 broken STL is refused with code 2"
 cat > broken.py <<'EOF'
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -68,31 +68,38 @@ set -e
 [[ "$broken_code" -eq 2 ]] || { cat broken.log; fail "broken STL exported with code $broken_code, expected 2"; }
 [[ ! -f out/broken.stl ]] || fail "broken STL was delivered"
 
-echo "[smoke] 5/9 section render"
+echo "[smoke] 5/10 section render"
 "$SKILL/scripts/shoot.sh" --build build.py --out renders_section --studio --ground \
   --res 360 --views front,right --section Y:0 > section.log 2>&1 \
   || { cat section.log; fail "section render failed"; }
 
-echo "[smoke] 6/9 advisory checks + guide"
+echo "[smoke] 6/10 advisory checks + guide"
 "$BLENDER_BIN" -b -P "$SKILL/scripts/export.py" -- \
   --build build.py --out out/checked --formats glb,stl --mm \
   --overhang --bed 400x400x500 --overlap Body,Detail --overlap Detail,Missing \
   --guide --title "Smoke template" > checked.log 2>&1 \
   || { cat checked.log; fail "export with advisory checks failed"; }
 
-echo "[smoke] 7/9 guide with declared assembly steps"
+echo "[smoke] 7/10 guide with declared assembly steps"
 cp build.py guided.py
 printf '\nTITLE = "Guided template"\nASSEMBLY = ["Fit the detail", "Glue both parts"]\n' >> guided.py
 "$BLENDER_BIN" -b -P "$SKILL/scripts/export.py" -- \
   --build guided.py --out out/guided --formats glb --guide > guided.log 2>&1 \
   || { cat guided.log; fail "guided export without STL failed"; }
 
-echo "[smoke] 8/9 photo-matching camera view"
+echo "[smoke] 8/10 photo-matching camera view"
 "$SKILL/scripts/shoot.sh" --build build.py --out renders_camera --views "" --no-sheet \
   --res 240 --camera=-0.4,-0.4,0.35,0.0,0.0,0.18 > camera.log 2>&1 \
   || { cat camera.log; fail "camera view failed"; }
 
-echo "[smoke] 9/9 Three.js starter screenshot"
+echo "[smoke] 9/10 rejected option is reported as such"
+if "$SKILL/scripts/shoot.sh" --build build.py --out renders_typo --veiws front > typo.log 2>&1; then
+  fail "a misspelled option was accepted"
+fi
+grep -q -- "unrecognized arguments: --veiws" typo.log || { cat typo.log; fail "misspelled option not named"; }
+! grep -q "graphics card" typo.log || { cat typo.log; fail "misspelled option blamed on the graphics card"; }
+
+echo "[smoke] 10/10 Three.js starter screenshot"
 python3 -c 'import playwright' >/dev/null 2>&1 || echo "[smoke] playwright not available, screenshot skipped"
 if python3 -c 'import playwright' >/dev/null 2>&1; then
   python3 "$SKILL/scripts/screenshot.py" "$SKILL/assets/web-starter" --views 4 --out shots > shots.log 2>&1 \

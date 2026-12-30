@@ -131,9 +131,9 @@ def shoot(args):
     print("[shoot] %s" % blender)
     code = run(cmd + ["--python-exit-code", "1", "-P", os.path.join(HERE, "render_views.py"), "--"] + args)
     if code:
-        # A Python error in the build or the options exits with 1. Any other code means Blender
+        # A Python error exits with 1 and a rejected option with 2. Any other code means Blender
         # itself stopped, often without a word: EEVEE does that when it finds no graphics card.
-        if code != 1 and "CYCLES" not in args and "--engine=CYCLES" not in args:
+        if code not in (1, 2) and "CYCLES" not in args and "--engine=CYCLES" not in args:
             print("[shoot] Blender stopped during the render (code %d). EEVEE needs a graphics card "
                   "with a recent driver; retry with --engine CYCLES, which runs on the processor."
                   % code, file=sys.stderr)
